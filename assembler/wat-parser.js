@@ -77,81 +77,100 @@ class Lexer {
       const candidates = [];
       const remainingLen = this.input.length - this.position;
       let windowSize = remainingLen < 4096 ? remainingLen : 4096;
-      let remainingInput = this.input.substring(this.position, this.position + windowSize);
+      if (this.input[this.position] === '/' && this.input[this.position + 1] === '*') {
+        const closeComment = this.input.indexOf('*/', this.position + 2);
+        const needed = closeComment >= 0 ? (closeComment + 2 - this.position) : remainingLen;
+        if (needed > windowSize) {
+          windowSize = needed < remainingLen ? needed : remainingLen;
+        }
+      }
 
       const isGenericNameType = (type) => (
         type === 'Name' || type === 'NameChar' || type === 'NameStartChar'
       );
 
-      for (const pattern of this.tokenPatterns) {
-        // Template spans are synthesized only when a closing brace ends the
-        // active interpolation. Their raw patterns must not consume ordinary
-        // braces from nested expressions.
-        if (pattern.type === 'TemplateMiddle' || pattern.type === 'TemplateTail') {
-          continue;
-        }
+      while (true) {
+        let remainingInput = this.input.substring(this.position, this.position + windowSize);
+        bestPattern = null;
+        bestMatch = null;
+        candidates.length = 0;
 
-        const regex = pattern.regex;
-        let match = remainingInput.match(regex);
-        while (match && match.index === 0 && match[0].length === windowSize && this.position + windowSize < this.input.length) {
-          const nextWindowSize = windowSize * 2;
-          windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
-          remainingInput = this.input.substring(this.position, this.position + windowSize);
-          match = remainingInput.match(regex);
-        }
+        for (const pattern of this.tokenPatterns) {
+          // Template spans are synthesized only when a closing brace ends the
+          // active interpolation. Their raw patterns must not consume ordinary
+          // braces from nested expressions.
+          if (pattern.type === 'TemplateMiddle' || pattern.type === 'TemplateTail') {
+            continue;
+          }
 
-        if (match && match.index === 0 && match[0].length > 0) {
-          let effectivePattern = pattern;
-          let effectiveMatch = match;
-          // When parsing template expressions, disambiguate closing brace as template span boundary.
-          if (this.templateDepth > 0
-            && pattern.type === 'TOKEN__7D_'
-            && this.currentTemplateBraceDepth() === 0) {
-            if (this.isTemplateSpanPattern(this.position, 'TemplateMiddle')) {
-              const templateMiddle = this.tokenPatterns.find((candidate) => candidate.type === 'TemplateMiddle');
-              let templateMatch = templateMiddle
-                ? remainingInput.match(templateMiddle.regex)
-                : null;
-              while (templateMatch && templateMatch.index === 0 && templateMatch[0].length === windowSize && this.position + windowSize < this.input.length) {
-                const nextWindowSize = windowSize * 2;
-                windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
-                remainingInput = this.input.substring(this.position, this.position + windowSize);
-                templateMatch = remainingInput.match(templateMiddle.regex);
-              }
-              if (templateMatch && templateMatch.index === 0 && templateMatch[0].length > 0) {
-                effectivePattern = templateMiddle;
-                effectiveMatch = templateMatch;
-              }
-            } else if (this.isTemplateSpanPattern(this.position, 'TemplateTail')) {
-              const templateTail = this.tokenPatterns.find((candidate) => candidate.type === 'TemplateTail');
-              let templateMatch = templateTail
-                ? remainingInput.match(templateTail.regex)
-                : null;
-              while (templateMatch && templateMatch.index === 0 && templateMatch[0].length === windowSize && this.position + windowSize < this.input.length) {
-                const nextWindowSize = windowSize * 2;
-                windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
-                remainingInput = this.input.substring(this.position, this.position + windowSize);
-                templateMatch = remainingInput.match(templateTail.regex);
-              }
-              if (templateMatch && templateMatch.index === 0 && templateMatch[0].length > 0) {
-                effectivePattern = templateTail;
-                effectiveMatch = templateMatch;
+          const regex = pattern.regex;
+          let match = remainingInput.match(regex);
+          while (match && match.index === 0 && match[0].length === windowSize && this.position + windowSize < this.input.length) {
+            const nextWindowSize = windowSize * 2;
+            windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
+            remainingInput = this.input.substring(this.position, this.position + windowSize);
+            match = remainingInput.match(regex);
+          }
+
+          if (match && match.index === 0 && match[0].length > 0) {
+            let effectivePattern = pattern;
+            let effectiveMatch = match;
+            // When parsing template expressions, disambiguate closing brace as template span boundary.
+            if (this.templateDepth > 0
+              && pattern.type === 'TOKEN__7D_'
+              && this.currentTemplateBraceDepth() === 0) {
+              if (this.isTemplateSpanPattern(this.position, 'TemplateMiddle')) {
+                const templateMiddle = this.tokenPatterns.find((candidate) => candidate.type === 'TemplateMiddle');
+                let templateMatch = templateMiddle
+                  ? remainingInput.match(templateMiddle.regex)
+                  : null;
+                while (templateMatch && templateMatch.index === 0 && templateMatch[0].length === windowSize && this.position + windowSize < this.input.length) {
+                  const nextWindowSize = windowSize * 2;
+                  windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
+                  remainingInput = this.input.substring(this.position, this.position + windowSize);
+                  templateMatch = remainingInput.match(templateMiddle.regex);
+                }
+                if (templateMatch && templateMatch.index === 0 && templateMatch[0].length > 0) {
+                  effectivePattern = templateMiddle;
+                  effectiveMatch = templateMatch;
+                }
+              } else if (this.isTemplateSpanPattern(this.position, 'TemplateTail')) {
+                const templateTail = this.tokenPatterns.find((candidate) => candidate.type === 'TemplateTail');
+                let templateMatch = templateTail
+                  ? remainingInput.match(templateTail.regex)
+                  : null;
+                while (templateMatch && templateMatch.index === 0 && templateMatch[0].length === windowSize && this.position + windowSize < this.input.length) {
+                  const nextWindowSize = windowSize * 2;
+                  windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
+                  remainingInput = this.input.substring(this.position, this.position + windowSize);
+                  templateMatch = remainingInput.match(templateTail.regex);
+                }
+                if (templateMatch && templateMatch.index === 0 && templateMatch[0].length > 0) {
+                  effectivePattern = templateTail;
+                  effectiveMatch = templateMatch;
+                }
               }
             }
-          }
 
-          candidates.push({ pattern: effectivePattern, match: effectiveMatch });
-          if (!bestMatch
-              || effectiveMatch[0].length > bestMatch[0].length
-              || (effectiveMatch[0].length === bestMatch[0].length && effectivePattern.skip && !bestPattern.skip)
-              || (effectiveMatch[0].length === bestMatch[0].length
-                  && bestPattern
-                  && isGenericNameType(bestPattern.type)
-                  && !isGenericNameType(effectivePattern.type))) {
-            bestPattern = effectivePattern;
-            bestMatch = effectiveMatch;
+            candidates.push({ pattern: effectivePattern, match: effectiveMatch });
+            if (!bestMatch
+                || effectiveMatch[0].length > bestMatch[0].length
+                || (effectiveMatch[0].length === bestMatch[0].length && effectivePattern.skip && !bestPattern.skip)
+                || (effectiveMatch[0].length === bestMatch[0].length
+                    && bestPattern
+                    && isGenericNameType(bestPattern.type)
+                    && !isGenericNameType(effectivePattern.type))) {
+              bestPattern = effectivePattern;
+              bestMatch = effectiveMatch;
+            }
           }
         }
+
+        if (bestMatch || windowSize >= remainingLen) {
+          break;
+        }
+        const nextWindowSize = windowSize * 2;
+        windowSize = nextWindowSize < remainingLen ? nextWindowSize : remainingLen;
       }
 
       // Inside character classes, prefer Char/CharCode/CharRange-like tokens
