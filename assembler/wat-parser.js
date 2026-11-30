@@ -77,7 +77,26 @@ class Lexer {
       const candidates = [];
       const remainingLen = this.input.length - this.position;
       let windowSize = remainingLen < 4096 ? remainingLen : 4096;
-      if (this.input[this.position] === '/') {
+      const startCh = this.input[this.position];
+      if (startCh === '"' || startCh === "'" || startCh === String.fromCharCode(96)) {
+        let j = this.position + 1;
+        while (j < this.input.length) {
+          const c = this.input[j];
+          if (c === '\\') {
+            j += 2;
+            continue;
+          }
+          if (c === startCh) {
+            j++;
+            break;
+          }
+          j++;
+        }
+        const needed = j - this.position;
+        if (needed > windowSize) {
+          windowSize = needed < remainingLen ? needed : remainingLen;
+        }
+      } else if (startCh === '/') {
         if (this.input[this.position + 1] === '*') {
           const closeComment = this.input.indexOf('*/', this.position + 2);
           const needed = closeComment >= 0 ? (closeComment + 2 - this.position) : remainingLen;
