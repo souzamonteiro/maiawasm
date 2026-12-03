@@ -6,10 +6,10 @@
   "license": "Apache-2.0",
   "main": "assembler/wat-assembler.js",
   "bin": {
-    "wat2wasm": "bin/wat2wasm.sh",
-    "wasm2wat": "bin/wasm2wat.sh",
-    "wat-roundtrip": "bin/roundtrip.sh",
-    "wasm-link": "bin/wasm-link.sh"
+    "wat2wasm": "bin/wat2wasm.js",
+    "wasm2wat": "bin/wasm2wat.js",
+    "wat-roundtrip": "bin/roundtrip.js",
+    "wasm-link": "bin/wasm-link.js"
   },
   "files": [
     "assembler/wat-assembler.js",
@@ -37,6 +37,10 @@
     "assembler/vm/validate.js",
     "assembler/vm/interpreter.js",
     "assembler/vm/store.js",
+    "bin/wat2wasm.js",
+    "bin/wasm2wat.js",
+    "bin/roundtrip.js",
+    "bin/wasm-link.js",
     "bin/wat2wasm.sh",
     "bin/wasm2wat.sh",
     "bin/roundtrip.sh",
@@ -51,9 +55,9 @@
     "test:proposals": "node assembler/test-assembler-proposals.js",
     "test:disassembler": "node assembler/tests/run-disassembler-tests.js",
     "test:vm": "node assembler/tests/run-vm-tests.js",
-    "test:linker:static": "bash ./assembler/tests/run-static-linker-regression.sh",
+    "test:linker:static": "node assembler/tests/run-static-linker-regression.js",
     "build:vm:browser": "node assembler/build-vm-browser.js",
-    "build:parser": "bash ./maiacc/bin/tREx.sh --ebnf --to-xml assembler/_wat-grammar.xml ./grammar/WAT.ebnf ./assembler/wat-parser.js"
+    "build:parser": "node ./maiacc/bin/tREx.js --ebnf --to-xml assembler/_wat-grammar.xml ./grammar/WAT.ebnf ./assembler/wat-parser.js"
   },
   "repository": {
     "type": "git",
