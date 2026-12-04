@@ -25,14 +25,74 @@ function encodeULEB128(value) {
   return Buffer.from(bytes);
 }
 
+function i64FromNumber(value) {
+  var n = Math.trunc(value);
+  var neg = n < 0;
+  var abs = neg ? -n : n;
+  var lo = abs % 4294967296;
+  var hi = Math.floor(abs / 4294967296) >>> 0;
+  lo = lo >>> 0;
+  if (neg) {
+    lo = (~lo + 1) >>> 0;
+    hi = (~hi + (lo === 0 ? 1 : 0)) >>> 0;
+  }
+  return { lo: lo, hi: hi };
+}
+
+function i64Neg(pair) {
+  var lo = (~pair.lo + 1) >>> 0;
+  var hi = (~pair.hi + (lo === 0 ? 1 : 0)) >>> 0;
+  return { lo: lo, hi: hi };
+}
+
+function i64MulAdd(pair, mul, add) {
+  var a0 = pair.lo & 0xffff;
+  var a1 = pair.lo >>> 16;
+  var a2 = pair.hi & 0xffff;
+  var a3 = pair.hi >>> 16;
+  var p0 = a0 * mul + add;
+  var p1 = a1 * mul + Math.floor(p0 / 65536);
+  var p2 = a2 * mul + Math.floor(p1 / 65536);
+  var p3 = a3 * mul + Math.floor(p2 / 65536);
+  return {
+    lo: (((p1 & 0xffff) << 16) | (p0 & 0xffff)) >>> 0,
+    hi: (((p3 & 0xffff) << 16) | (p2 & 0xffff)) >>> 0
+  };
+}
+
+function i64ToDecString(pair) {
+  var hi = pair.hi >>> 0;
+  var lo = pair.lo >>> 0;
+  if (hi === 0) return String(lo);
+  var digits = [];
+  while (hi > 0 || lo > 0) {
+    var qHi = Math.floor(hi / 10);
+    var remHi = hi - qHi * 10;
+    var numLo = remHi * 4294967296 + lo;
+    var qLo = Math.floor(numLo / 10);
+    var rem = numLo - qLo * 10;
+    digits.push(String(rem));
+    hi = qHi;
+    lo = qLo >>> 0;
+  }
+  return digits.reverse().join('');
+}
+
 function encodeSLEB128(value) {
-  let v = typeof value === 'bigint' ? value : BigInt(Math.trunc(value));
-  const bytes = [];
-  let more = true;
+  var p = (value && typeof value === 'object' && value.lo !== undefined)
+    ? { lo: value.lo >>> 0, hi: value.hi >>> 0 }
+    : i64FromNumber(value);
+  var bytes = [];
+  var more = true;
   while (more) {
-    let b = Number(v & 0x7fn);
-    v >>= 7n;
-    if ((v === 0n && (b & 0x40) === 0) || (v === -1n && (b & 0x40) !== 0)) {
+    var b = p.lo & 0x7f;
+    var signBit = (p.hi & 0x80000000) ? 0xfe000000 : 0;
+    var nextLo = ((p.lo >>> 7) | ((p.hi & 0x7f) << 25)) >>> 0;
+    var nextHi = ((p.hi >>> 7) | signBit) >>> 0;
+    p.lo = nextLo;
+    p.hi = nextHi;
+    if ((p.lo === 0 && p.hi === 0 && (b & 0x40) === 0) ||
+        (p.lo === 0xffffffff && p.hi === 0xffffffff && (b & 0x40) !== 0)) {
       more = false;
     } else {
       b |= 0x80;
@@ -322,12 +382,27 @@ function parseNum(text) {
   return parseInt(text, 10) || 0;
 }
 
-function parseBigInt(text) {
-  if (!text) return 0n;
-  text = text.trim().replace(/_/g, '');
-  if (text.startsWith('+')) text = text.slice(1);
-  if (text.startsWith('-0x') || text.startsWith('-0X')) return -BigInt(text.slice(1));
-  return BigInt(text);
+function parseI64Pair(text) {
+  if (!text) return { lo: 0, hi: 0 };
+  var s = text.trim().replace(/_/g, '');
+  var neg = false;
+  if (s[0] === '-') {
+    neg = true;
+    s = s.slice(1);
+  } else if (s[0] === '+') {
+    s = s.slice(1);
+  }
+  var base = 10;
+  if (s.startsWith('0x') || s.startsWith('0X')) {
+    base = 16;
+    s = s.slice(2);
+  }
+  var pair = { lo: 0, hi: 0 };
+  for (var i = 0; i < s.length; i++) {
+    var d = parseInt(s[i], base);
+    if (!Number.isNaN(d)) pair = i64MulAdd(pair, base, d);
+  }
+  return neg ? i64Neg(pair) : pair;
 }
 
 // ============================================================================
@@ -779,11 +854,11 @@ function genTypeSection(ctx) {
 
     if (desc.kind === 'struct') {
       const fields = desc.fields || [];
-      return Buffer.concat([
-        Buffer.from([0x5f]),
-        encodeULEB128(fields.length),
-        ...fields.flatMap(f => [emitStorage(f.storage), Buffer.from([f.mutable ? 1 : 0])]),
-      ]);
+      const structParts = [Buffer.from([0x5f]), encodeULEB128(fields.length)];
+      for (const f of fields) {
+        structParts.push(emitStorage(f.storage), Buffer.from([f.mutable ? 1 : 0]));
+      }
+      return Buffer.concat(structParts);
     }
 
     if (desc.kind === 'array') {
@@ -1115,10 +1190,11 @@ function emitFuncBody(funcNode, ctx, defIndex) {
     groups.push({ count: j - i, type: lts[i] });
     i = j;
   }
-  const localBuf = Buffer.concat([
-    encodeULEB128(groups.length),
-    ...groups.flatMap(g => [encodeULEB128(g.count), encodeValueType(g.type, ctx)]),
-  ]);
+  const localParts = [encodeULEB128(groups.length)];
+  for (const g of groups) {
+    localParts.push(encodeULEB128(g.count), encodeValueType(g.type, ctx));
+  }
+  const localBuf = Buffer.concat(localParts);
   const exprNode = tChild(funcNode, 'expr');
   const instrBuf = emitExprBuf(exprNode, ctx, localCtx);
   return Buffer.concat([localBuf, instrBuf, Buffer.from([0x0b])]);
@@ -1290,7 +1366,10 @@ function emitBlockType(btNode, ctx) {
   if (tu) {
     const hasExplicitType = !!tChild(tu, 'typeidx');
     const paramDecls = tChildrenOfType(tu, 'paramDecl');
-    const resultVts = tChildrenOfType(tu, 'resultDecl').flatMap(rd => tChildrenOfType(rd, 'valueType'));
+    const resultVts = [];
+    for (const rd of tChildrenOfType(tu, 'resultDecl')) {
+      for (const vt of tChildrenOfType(rd, 'valueType')) resultVts.push(vt);
+    }
     if (hasExplicitType || paramDecls.length > 0 || resultVts.length > 1) {
       return encodeSLEB33Index(resolveTypeUse(ctx, tu));
     }
@@ -1425,11 +1504,11 @@ function emitHeapType(node, ctx) {
 
 function encodeSLEB33Index(index) {
   const bytes = [];
-  let remaining = BigInt(index);
+  let remaining = Math.trunc(index);
   do {
-    const byte = Number(remaining & 0x7fn);
-    remaining >>= 7n;
-    const more = remaining !== 0n || (byte & 0x40) !== 0;
+    const byte = remaining & 0x7f;
+    remaining = Math.floor(remaining / 128);
+    const more = remaining !== 0 || (byte & 0x40) !== 0;
     bytes.push(byte | (more ? 0x80 : 0));
     if (!more) break;
   } while (true);
@@ -1542,13 +1621,26 @@ function emitNonBlock(node, ctx, localCtx) {
       const bytes = lanes.map(lane => {
         const text = tAllTerminals(lane).map(term => term.text).join('');
         if (shape[0] === 'f') return encodeWatFloat(text, width);
-        const value = BigInt(text);
-        if (value < -(1n << BigInt(width - 1)) || value >= 1n << BigInt(width)) throw new Error(`Invalid ${shape} lane ${text}`);
-        let bits = BigInt.asUintN(width, value);
+        const pair = parseI64Pair(text);
+        if (width < 64) {
+          const val32 = pair.lo | 0;
+          const minVal = -(1 << (width - 1));
+          const maxVal = Math.pow(2, width);
+          if ((text.trim()[0] === '-' && val32 < minVal) || (text.trim()[0] !== '-' && (pair.hi !== 0 || pair.lo >= maxVal))) {
+            throw new Error(`Invalid ${shape} lane ${text}`);
+          }
+        }
         const laneBytes = Buffer.alloc(width / 8);
+        let lo = pair.lo;
+        let hi = pair.hi;
         for (let i = 0; i < laneBytes.length; i++) {
-          laneBytes[i] = Number(bits & 0xffn);
-          bits >>= 8n;
+          if (i < 4) {
+            laneBytes[i] = lo & 0xff;
+            lo >>>= 8;
+          } else {
+            laneBytes[i] = hi & 0xff;
+            hi >>>= 8;
+          }
         }
         return laneBytes;
       });
@@ -1613,10 +1705,10 @@ function emitNonBlock(node, ctx, localCtx) {
 
   if (op === 'i32.const') {
     const t = terms.find(t => t.text && /^-?\d/.test(t.text));
-    parts.push(encodeSLEB128(t ? BigInt.asIntN(32, parseBigInt(t.text)) : 0n));
+    parts.push(encodeSLEB128(t ? (parseI64Pair(t.text).lo | 0) : 0));
   } else if (op === 'i64.const') {
     const t = terms.find(t => t.text && /^-?\d/.test(t.text));
-    parts.push(encodeSLEB128(t ? BigInt.asIntN(64, parseBigInt(t.text)) : 0n));
+    parts.push(encodeSLEB128(t ? parseI64Pair(t.text) : { lo: 0, hi: 0 }));
   } else if (op === 'f32.const') {
     const value = tFindFirst(node, 'floatValue');
     parts.push(encodeWatFloat(value && tAllTerminals(value).map(t => t.text).join(''), 32));
@@ -1709,14 +1801,14 @@ function normalizeSignedConstImmediates(sourceWat) {
 
   // Accept signed integer literals in i32.const while keeping exact i32 bits.
   out = out.replace(/\bi32\.const\s+-(\d+)\b/g, (_, n) => {
-    const wrapped = (0x100000000n - BigInt(n)) & 0xffffffffn;
+    const wrapped = (0x100000000 - (parseInt(n, 10) >>> 0)) >>> 0;
     return `i32.const ${wrapped.toString()}`;
   });
 
   // Accept signed integer literals in i64.const while keeping exact i64 bits.
   out = out.replace(/\bi64\.const\s+-(\d+)\b/g, (_, n) => {
-    const wrapped = (0x10000000000000000n - BigInt(n)) & 0xffffffffffffffffn;
-    return `i64.const ${wrapped.toString()}`;
+    const wrapped = parseI64Pair('-' + n);
+    return `i64.const ${i64ToDecString(wrapped)}`;
   });
 
   return out;
