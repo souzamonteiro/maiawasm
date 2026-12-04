@@ -14,42 +14,37 @@ const { decodeUTF8, decodeWatString: decodeString, quoteWatBytes } = require('./
 // ============================================================================
 
 function encodeULEB128(value) {
-  value = value >>> 0;
+  var v = value >>> 0;
   const bytes = [];
   do {
-    let b = value & 0x7f;
-    value >>>= 7;
-    if (value !== 0) b |= 0x80;
+    let b = v & 0x7f;
+    v = v >>> 7;
+    if (v !== 0) b |= 0x80;
     bytes.push(b);
-  } while (value !== 0);
+  } while (v !== 0);
   return Buffer.from(bytes);
 }
 
 function i64FromNumber(value) {
-  var n = Math.trunc(value);
-  var neg = n < 0;
-  var abs = neg ? -n : n;
-  var lo = abs % 4294967296;
-  var hi = Math.floor(abs / 4294967296) >>> 0;
-  lo = lo >>> 0;
-  if (neg) {
-    lo = (~lo + 1) >>> 0;
-    hi = (~hi + (lo === 0 ? 1 : 0)) >>> 0;
-  }
-  return { lo: lo, hi: hi };
+  var v = value | 0;
+  return { lo: v >>> 0, hi: (v < 0 ? -1 : 0) >>> 0 };
 }
 
 function i64Neg(pair) {
-  var lo = (~pair.lo + 1) >>> 0;
-  var hi = (~pair.hi + (lo === 0 ? 1 : 0)) >>> 0;
+  var plo = pair.lo | 0;
+  var phi = pair.hi | 0;
+  var lo = (~plo + 1) >>> 0;
+  var hi = (~phi + (lo === 0 ? 1 : 0)) >>> 0;
   return { lo: lo, hi: hi };
 }
 
 function i64MulAdd(pair, mul, add) {
-  var a0 = pair.lo & 0xffff;
-  var a1 = pair.lo >>> 16;
-  var a2 = pair.hi & 0xffff;
-  var a3 = pair.hi >>> 16;
+  var plo = pair.lo | 0;
+  var phi = pair.hi | 0;
+  var a0 = plo & 0xffff;
+  var a1 = plo >>> 16;
+  var a2 = phi & 0xffff;
+  var a3 = phi >>> 16;
   var p0 = a0 * mul + add;
   var p1 = a1 * mul + Math.floor(p0 / 65536);
   var p2 = a2 * mul + Math.floor(p1 / 65536);
@@ -61,14 +56,14 @@ function i64MulAdd(pair, mul, add) {
 }
 
 function i64ToDecString(pair) {
-  var hi = pair.hi >>> 0;
-  var lo = pair.lo >>> 0;
+  var hi = (pair.hi | 0) >>> 0;
+  var lo = (pair.lo | 0) >>> 0;
   if (hi === 0) return String(lo);
   var digits = [];
   while (hi > 0 || lo > 0) {
     var qHi = Math.floor(hi / 10);
     var remHi = hi - qHi * 10;
-    var numLo = remHi * 4294967296 + lo;
+    var numLo = remHi * 4294967296.0 + lo;
     var qLo = Math.floor(numLo / 10);
     var rem = numLo - qLo * 10;
     digits.push(String(rem));
@@ -78,21 +73,20 @@ function i64ToDecString(pair) {
   return digits.reverse().join('');
 }
 
-function encodeSLEB128(value) {
-  var p = (value && typeof value === 'object' && value.lo !== undefined)
-    ? { lo: value.lo >>> 0, hi: value.hi >>> 0 }
-    : i64FromNumber(value);
+function encodeSLEB128Pair(pair) {
+  var lo = pair.lo | 0;
+  var hi = pair.hi | 0;
   var bytes = [];
   var more = true;
   while (more) {
-    var b = p.lo & 0x7f;
-    var signBit = (p.hi & 0x80000000) ? 0xfe000000 : 0;
-    var nextLo = ((p.lo >>> 7) | ((p.hi & 0x7f) << 25)) >>> 0;
-    var nextHi = ((p.hi >>> 7) | signBit) >>> 0;
-    p.lo = nextLo;
-    p.hi = nextHi;
-    if ((p.lo === 0 && p.hi === 0 && (b & 0x40) === 0) ||
-        (p.lo === 0xffffffff && p.hi === 0xffffffff && (b & 0x40) !== 0)) {
+    var b = lo & 0x7f;
+    var nextLo = ((lo >>> 7) | ((hi & 0x7f) << 25)) | 0;
+    var nextHi = (hi >> 7) | 0;
+    lo = nextLo;
+    hi = nextHi;
+    var signBitSet = (b & 0x40) ? 1 : 0;
+    if ((lo === 0 && hi === 0 && signBitSet === 0) ||
+        (lo === -1 && hi === -1 && signBitSet !== 0)) {
       more = false;
     } else {
       b |= 0x80;
@@ -100,6 +94,10 @@ function encodeSLEB128(value) {
     bytes.push(b);
   }
   return Buffer.from(bytes);
+}
+
+function encodeSLEB128(value) {
+  return encodeSLEB128Pair(i64FromNumber(value));
 }
 
 // ============================================================================
@@ -116,201 +114,544 @@ function encodeSection(id, content) {
 // VALUE TYPE CODES
 // ============================================================================
 
-const ValTypeCode = {
-  i32: 0x7f, i64: 0x7e, f32: 0x7d, f64: 0x7c, v128: 0x7b,
-  funcref: 0x70, externref: 0x6f, exnref: 0x69,
-};
+function lookupValTypeCode(op) {
+  if (op === "i32") return 0x7f;
+  if (op === "i64") return 0x7e;
+  if (op === "f32") return 0x7d;
+  if (op === "f64") return 0x7c;
+  if (op === "v128") return 0x7b;
+  if (op === "funcref") return 0x70;
+  if (op === "externref") return 0x6f;
+  if (op === "exnref") return 0x69;
+    return -1;
+}
 
-const PackedTypeCode = {
-  i8: 0x78,
-  i16: 0x77,
-};
+function lookupPackedTypeCode(op) {
+  if (op === "i8") return 0x78;
+  if (op === "i16") return 0x77;
+    return -1;
+}
 
-const HeapTypeCode = {
-  func: 0x70, extern: 0x6f, exn: 0x69, any: 0x6e, eq: 0x6d,
-  i31: 0x6c, struct: 0x6b, array: 0x6a, none: 0x71, nofunc: 0x73,
-  noexn: 0x74, noextern: 0x72, funcref: 0x70, externref: 0x6f, exnref: 0x69,
-};
+function lookupHeapTypeCode(op) {
+  if (op === "func") return 0x70;
+  if (op === "extern") return 0x6f;
+  if (op === "exn") return 0x69;
+  if (op === "any") return 0x6e;
+  if (op === "eq") return 0x6d;
+  if (op === "i31") return 0x6c;
+  if (op === "struct") return 0x6b;
+  if (op === "array") return 0x6a;
+  if (op === "none") return 0x71;
+  if (op === "nofunc") return 0x73;
+  if (op === "noexn") return 0x74;
+  if (op === "noextern") return 0x72;
+  if (op === "funcref") return 0x70;
+  if (op === "externref") return 0x6f;
+  if (op === "exnref") return 0x69;
+    return -1;
+}
 
 // ============================================================================
 // OPCODE TABLES
 // ============================================================================
 
-const OPCODE = {
-  'unreachable': 0x00, 'nop': 0x01,
-  'block': 0x02, 'loop': 0x03, 'if': 0x04, 'else': 0x05, 'end': 0x0b,
-  'br': 0x0c, 'br_if': 0x0d, 'br_table': 0x0e, 'return': 0x0f,
-  'call': 0x10, 'call_indirect': 0x11, 'return_call': 0x12, 'return_call_indirect': 0x13,
-  'call_ref': 0x14, 'return_call_ref': 0x15,
-  'throw': 0x08, 'throw_ref': 0x0a, 'rethrow': 0x09,
-  'try': 0x06, 'catch': 0x07, 'catch_all': 0x19,
-  'br_on_null': 0xd5, 'br_on_non_null': 0xd6,
-  'ref.null': 0xd0, 'ref.is_null': 0xd1, 'ref.func': 0xd2,
-  'ref.as_non_null': 0xd4, 'ref.eq': 0xd3,
-  'drop': 0x1a, 'select': 0x1b,
-  'local.get': 0x20, 'local.set': 0x21, 'local.tee': 0x22,
-  'global.get': 0x23, 'global.set': 0x24,
-  'table.get': 0x25, 'table.set': 0x26,
-  'i32.load': 0x28, 'i64.load': 0x29, 'f32.load': 0x2a, 'f64.load': 0x2b,
-  'i32.load8_s': 0x2c, 'i32.load8_u': 0x2d, 'i32.load16_s': 0x2e, 'i32.load16_u': 0x2f,
-  'i64.load8_s': 0x30, 'i64.load8_u': 0x31, 'i64.load16_s': 0x32, 'i64.load16_u': 0x33,
-  'i64.load32_s': 0x34, 'i64.load32_u': 0x35,
-  'i32.store': 0x36, 'i64.store': 0x37, 'f32.store': 0x38, 'f64.store': 0x39,
-  'i32.store8': 0x3a, 'i32.store16': 0x3b, 'i64.store8': 0x3c, 'i64.store16': 0x3d, 'i64.store32': 0x3e,
-  'memory.size': 0x3f, 'memory.grow': 0x40,
-  'i32.const': 0x41, 'i64.const': 0x42, 'f32.const': 0x43, 'f64.const': 0x44,
-  'i32.eqz': 0x45, 'i32.eq': 0x46, 'i32.ne': 0x47, 'i32.lt_s': 0x48, 'i32.lt_u': 0x49,
-  'i32.gt_s': 0x4a, 'i32.gt_u': 0x4b, 'i32.le_s': 0x4c, 'i32.le_u': 0x4d,
-  'i32.ge_s': 0x4e, 'i32.ge_u': 0x4f,
-  'i64.eqz': 0x50, 'i64.eq': 0x51, 'i64.ne': 0x52, 'i64.lt_s': 0x53, 'i64.lt_u': 0x54,
-  'i64.gt_s': 0x55, 'i64.gt_u': 0x56, 'i64.le_s': 0x57, 'i64.le_u': 0x58,
-  'i64.ge_s': 0x59, 'i64.ge_u': 0x5a,
-  'f32.eq': 0x5b, 'f32.ne': 0x5c, 'f32.lt': 0x5d, 'f32.gt': 0x5e, 'f32.le': 0x5f, 'f32.ge': 0x60,
-  'f64.eq': 0x61, 'f64.ne': 0x62, 'f64.lt': 0x63, 'f64.gt': 0x64, 'f64.le': 0x65, 'f64.ge': 0x66,
-  'i32.clz': 0x67, 'i32.ctz': 0x68, 'i32.popcnt': 0x69,
-  'i32.add': 0x6a, 'i32.sub': 0x6b, 'i32.mul': 0x6c,
-  'i32.div_s': 0x6d, 'i32.div_u': 0x6e, 'i32.rem_s': 0x6f, 'i32.rem_u': 0x70,
-  'i32.and': 0x71, 'i32.or': 0x72, 'i32.xor': 0x73,
-  'i32.shl': 0x74, 'i32.shr_s': 0x75, 'i32.shr_u': 0x76, 'i32.rotl': 0x77, 'i32.rotr': 0x78,
-  'i64.clz': 0x79, 'i64.ctz': 0x7a, 'i64.popcnt': 0x7b,
-  'i64.add': 0x7c, 'i64.sub': 0x7d, 'i64.mul': 0x7e,
-  'i64.div_s': 0x7f, 'i64.div_u': 0x80, 'i64.rem_s': 0x81, 'i64.rem_u': 0x82,
-  'i64.and': 0x83, 'i64.or': 0x84, 'i64.xor': 0x85,
-  'i64.shl': 0x86, 'i64.shr_s': 0x87, 'i64.shr_u': 0x88, 'i64.rotl': 0x89, 'i64.rotr': 0x8a,
-  'f32.abs': 0x8b, 'f32.neg': 0x8c, 'f32.ceil': 0x8d, 'f32.floor': 0x8e, 'f32.trunc': 0x8f,
-  'f32.nearest': 0x90, 'f32.sqrt': 0x91,
-  'f32.add': 0x92, 'f32.sub': 0x93, 'f32.mul': 0x94, 'f32.div': 0x95,
-  'f32.min': 0x96, 'f32.max': 0x97, 'f32.copysign': 0x98,
-  'f64.abs': 0x99, 'f64.neg': 0x9a, 'f64.ceil': 0x9b, 'f64.floor': 0x9c, 'f64.trunc': 0x9d,
-  'f64.nearest': 0x9e, 'f64.sqrt': 0x9f,
-  'f64.add': 0xa0, 'f64.sub': 0xa1, 'f64.mul': 0xa2, 'f64.div': 0xa3,
-  'f64.min': 0xa4, 'f64.max': 0xa5, 'f64.copysign': 0xa6,
-  'i32.wrap_i64': 0xa7,
-  'i32.trunc_f32_s': 0xa8, 'i32.trunc_f32_u': 0xa9,
-  'i32.trunc_f64_s': 0xaa, 'i32.trunc_f64_u': 0xab,
-  'i64.extend_i32_s': 0xac, 'i64.extend_i32_u': 0xad,
-  'i64.trunc_f32_s': 0xae, 'i64.trunc_f32_u': 0xaf,
-  'i64.trunc_f64_s': 0xb0, 'i64.trunc_f64_u': 0xb1,
-  'f32.convert_i32_s': 0xb2, 'f32.convert_i32_u': 0xb3,
-  'f32.convert_i64_s': 0xb4, 'f32.convert_i64_u': 0xb5,
-  'f32.demote_f64': 0xb6,
-  'f64.convert_i32_s': 0xb7, 'f64.convert_i32_u': 0xb8,
-  'f64.convert_i64_s': 0xb9, 'f64.convert_i64_u': 0xba,
-  'f64.promote_f32': 0xbb,
-  'i32.reinterpret_f32': 0xbc, 'i64.reinterpret_f64': 0xbd,
-  'f32.reinterpret_i32': 0xbe, 'f64.reinterpret_i64': 0xbf,
-  'i32.extend8_s': 0xc0, 'i32.extend16_s': 0xc1,
-  'i64.extend8_s': 0xc2, 'i64.extend16_s': 0xc3, 'i64.extend32_s': 0xc4,
-};
+function lookupOpcode(op) {
+  if (op === "unreachable") return 0x00;
+  if (op === "nop") return 0x01;
+  if (op === "block") return 0x02;
+  if (op === "loop") return 0x03;
+  if (op === "if") return 0x04;
+  if (op === "else") return 0x05;
+  if (op === "end") return 0x0b;
+  if (op === "br") return 0x0c;
+  if (op === "br_if") return 0x0d;
+  if (op === "br_table") return 0x0e;
+  if (op === "return") return 0x0f;
+  if (op === "call") return 0x10;
+  if (op === "call_indirect") return 0x11;
+  if (op === "return_call") return 0x12;
+  if (op === "return_call_indirect") return 0x13;
+  if (op === "call_ref") return 0x14;
+  if (op === "return_call_ref") return 0x15;
+  if (op === "throw") return 0x08;
+  if (op === "throw_ref") return 0x0a;
+  if (op === "rethrow") return 0x09;
+  if (op === "try") return 0x06;
+  if (op === "catch") return 0x07;
+  if (op === "catch_all") return 0x19;
+  if (op === "br_on_null") return 0xd5;
+  if (op === "br_on_non_null") return 0xd6;
+  if (op === "ref.null") return 0xd0;
+  if (op === "ref.is_null") return 0xd1;
+  if (op === "ref.func") return 0xd2;
+  if (op === "ref.as_non_null") return 0xd4;
+  if (op === "ref.eq") return 0xd3;
+  if (op === "drop") return 0x1a;
+  if (op === "select") return 0x1b;
+  if (op === "local.get") return 0x20;
+  if (op === "local.set") return 0x21;
+  if (op === "local.tee") return 0x22;
+  if (op === "global.get") return 0x23;
+  if (op === "global.set") return 0x24;
+  if (op === "table.get") return 0x25;
+  if (op === "table.set") return 0x26;
+  if (op === "i32.load") return 0x28;
+  if (op === "i64.load") return 0x29;
+  if (op === "f32.load") return 0x2a;
+  if (op === "f64.load") return 0x2b;
+  if (op === "i32.load8_s") return 0x2c;
+  if (op === "i32.load8_u") return 0x2d;
+  if (op === "i32.load16_s") return 0x2e;
+  if (op === "i32.load16_u") return 0x2f;
+  if (op === "i64.load8_s") return 0x30;
+  if (op === "i64.load8_u") return 0x31;
+  if (op === "i64.load16_s") return 0x32;
+  if (op === "i64.load16_u") return 0x33;
+  if (op === "i64.load32_s") return 0x34;
+  if (op === "i64.load32_u") return 0x35;
+  if (op === "i32.store") return 0x36;
+  if (op === "i64.store") return 0x37;
+  if (op === "f32.store") return 0x38;
+  if (op === "f64.store") return 0x39;
+  if (op === "i32.store8") return 0x3a;
+  if (op === "i32.store16") return 0x3b;
+  if (op === "i64.store8") return 0x3c;
+  if (op === "i64.store16") return 0x3d;
+  if (op === "i64.store32") return 0x3e;
+  if (op === "memory.size") return 0x3f;
+  if (op === "memory.grow") return 0x40;
+  if (op === "i32.const") return 0x41;
+  if (op === "i64.const") return 0x42;
+  if (op === "f32.const") return 0x43;
+  if (op === "f64.const") return 0x44;
+  if (op === "i32.eqz") return 0x45;
+  if (op === "i32.eq") return 0x46;
+  if (op === "i32.ne") return 0x47;
+  if (op === "i32.lt_s") return 0x48;
+  if (op === "i32.lt_u") return 0x49;
+  if (op === "i32.gt_s") return 0x4a;
+  if (op === "i32.gt_u") return 0x4b;
+  if (op === "i32.le_s") return 0x4c;
+  if (op === "i32.le_u") return 0x4d;
+  if (op === "i32.ge_s") return 0x4e;
+  if (op === "i32.ge_u") return 0x4f;
+  if (op === "i64.eqz") return 0x50;
+  if (op === "i64.eq") return 0x51;
+  if (op === "i64.ne") return 0x52;
+  if (op === "i64.lt_s") return 0x53;
+  if (op === "i64.lt_u") return 0x54;
+  if (op === "i64.gt_s") return 0x55;
+  if (op === "i64.gt_u") return 0x56;
+  if (op === "i64.le_s") return 0x57;
+  if (op === "i64.le_u") return 0x58;
+  if (op === "i64.ge_s") return 0x59;
+  if (op === "i64.ge_u") return 0x5a;
+  if (op === "f32.eq") return 0x5b;
+  if (op === "f32.ne") return 0x5c;
+  if (op === "f32.lt") return 0x5d;
+  if (op === "f32.gt") return 0x5e;
+  if (op === "f32.le") return 0x5f;
+  if (op === "f32.ge") return 0x60;
+  if (op === "f64.eq") return 0x61;
+  if (op === "f64.ne") return 0x62;
+  if (op === "f64.lt") return 0x63;
+  if (op === "f64.gt") return 0x64;
+  if (op === "f64.le") return 0x65;
+  if (op === "f64.ge") return 0x66;
+  if (op === "i32.clz") return 0x67;
+  if (op === "i32.ctz") return 0x68;
+  if (op === "i32.popcnt") return 0x69;
+  if (op === "i32.add") return 0x6a;
+  if (op === "i32.sub") return 0x6b;
+  if (op === "i32.mul") return 0x6c;
+  if (op === "i32.div_s") return 0x6d;
+  if (op === "i32.div_u") return 0x6e;
+  if (op === "i32.rem_s") return 0x6f;
+  if (op === "i32.rem_u") return 0x70;
+  if (op === "i32.and") return 0x71;
+  if (op === "i32.or") return 0x72;
+  if (op === "i32.xor") return 0x73;
+  if (op === "i32.shl") return 0x74;
+  if (op === "i32.shr_s") return 0x75;
+  if (op === "i32.shr_u") return 0x76;
+  if (op === "i32.rotl") return 0x77;
+  if (op === "i32.rotr") return 0x78;
+  if (op === "i64.clz") return 0x79;
+  if (op === "i64.ctz") return 0x7a;
+  if (op === "i64.popcnt") return 0x7b;
+  if (op === "i64.add") return 0x7c;
+  if (op === "i64.sub") return 0x7d;
+  if (op === "i64.mul") return 0x7e;
+  if (op === "i64.div_s") return 0x7f;
+  if (op === "i64.div_u") return 0x80;
+  if (op === "i64.rem_s") return 0x81;
+  if (op === "i64.rem_u") return 0x82;
+  if (op === "i64.and") return 0x83;
+  if (op === "i64.or") return 0x84;
+  if (op === "i64.xor") return 0x85;
+  if (op === "i64.shl") return 0x86;
+  if (op === "i64.shr_s") return 0x87;
+  if (op === "i64.shr_u") return 0x88;
+  if (op === "i64.rotl") return 0x89;
+  if (op === "i64.rotr") return 0x8a;
+  if (op === "f32.abs") return 0x8b;
+  if (op === "f32.neg") return 0x8c;
+  if (op === "f32.ceil") return 0x8d;
+  if (op === "f32.floor") return 0x8e;
+  if (op === "f32.trunc") return 0x8f;
+  if (op === "f32.nearest") return 0x90;
+  if (op === "f32.sqrt") return 0x91;
+  if (op === "f32.add") return 0x92;
+  if (op === "f32.sub") return 0x93;
+  if (op === "f32.mul") return 0x94;
+  if (op === "f32.div") return 0x95;
+  if (op === "f32.min") return 0x96;
+  if (op === "f32.max") return 0x97;
+  if (op === "f32.copysign") return 0x98;
+  if (op === "f64.abs") return 0x99;
+  if (op === "f64.neg") return 0x9a;
+  if (op === "f64.ceil") return 0x9b;
+  if (op === "f64.floor") return 0x9c;
+  if (op === "f64.trunc") return 0x9d;
+  if (op === "f64.nearest") return 0x9e;
+  if (op === "f64.sqrt") return 0x9f;
+  if (op === "f64.add") return 0xa0;
+  if (op === "f64.sub") return 0xa1;
+  if (op === "f64.mul") return 0xa2;
+  if (op === "f64.div") return 0xa3;
+  if (op === "f64.min") return 0xa4;
+  if (op === "f64.max") return 0xa5;
+  if (op === "f64.copysign") return 0xa6;
+  if (op === "i32.wrap_i64") return 0xa7;
+  if (op === "i32.trunc_f32_s") return 0xa8;
+  if (op === "i32.trunc_f32_u") return 0xa9;
+  if (op === "i32.trunc_f64_s") return 0xaa;
+  if (op === "i32.trunc_f64_u") return 0xab;
+  if (op === "i64.extend_i32_s") return 0xac;
+  if (op === "i64.extend_i32_u") return 0xad;
+  if (op === "i64.trunc_f32_s") return 0xae;
+  if (op === "i64.trunc_f32_u") return 0xaf;
+  if (op === "i64.trunc_f64_s") return 0xb0;
+  if (op === "i64.trunc_f64_u") return 0xb1;
+  if (op === "f32.convert_i32_s") return 0xb2;
+  if (op === "f32.convert_i32_u") return 0xb3;
+  if (op === "f32.convert_i64_s") return 0xb4;
+  if (op === "f32.convert_i64_u") return 0xb5;
+  if (op === "f32.demote_f64") return 0xb6;
+  if (op === "f64.convert_i32_s") return 0xb7;
+  if (op === "f64.convert_i32_u") return 0xb8;
+  if (op === "f64.convert_i64_s") return 0xb9;
+  if (op === "f64.convert_i64_u") return 0xba;
+  if (op === "f64.promote_f32") return 0xbb;
+  if (op === "i32.reinterpret_f32") return 0xbc;
+  if (op === "i64.reinterpret_f64") return 0xbd;
+  if (op === "f32.reinterpret_i32") return 0xbe;
+  if (op === "f64.reinterpret_i64") return 0xbf;
+  if (op === "i32.extend8_s") return 0xc0;
+  if (op === "i32.extend16_s") return 0xc1;
+  if (op === "i64.extend8_s") return 0xc2;
+  if (op === "i64.extend16_s") return 0xc3;
+  if (op === "i64.extend32_s") return 0xc4;
+    return -1;
+}
 
 // 0xFC prefix (bulk memory, sat truncation, misc table ops)
-const OPCODE_FC = {
-  'i32.trunc_sat_f32_s': 0, 'i32.trunc_sat_f32_u': 1,
-  'i32.trunc_sat_f64_s': 2, 'i32.trunc_sat_f64_u': 3,
-  'i64.trunc_sat_f32_s': 4, 'i64.trunc_sat_f32_u': 5,
-  'i64.trunc_sat_f64_s': 6, 'i64.trunc_sat_f64_u': 7,
-  'memory.init': 8, 'data.drop': 9, 'memory.copy': 10, 'memory.fill': 11,
-  'table.init': 12, 'elem.drop': 13, 'table.copy': 14,
-  'table.grow': 15, 'table.size': 16, 'table.fill': 17,
-};
+function lookupOpcodeFC(op) {
+  if (op === "i32.trunc_sat_f32_s") return 0;
+  if (op === "i32.trunc_sat_f32_u") return 1;
+  if (op === "i32.trunc_sat_f64_s") return 2;
+  if (op === "i32.trunc_sat_f64_u") return 3;
+  if (op === "i64.trunc_sat_f32_s") return 4;
+  if (op === "i64.trunc_sat_f32_u") return 5;
+  if (op === "i64.trunc_sat_f64_s") return 6;
+  if (op === "i64.trunc_sat_f64_u") return 7;
+  if (op === "memory.init") return 8;
+  if (op === "data.drop") return 9;
+  if (op === "memory.copy") return 10;
+  if (op === "memory.fill") return 11;
+  if (op === "table.init") return 12;
+  if (op === "elem.drop") return 13;
+  if (op === "table.copy") return 14;
+  if (op === "table.grow") return 15;
+  if (op === "table.size") return 16;
+  if (op === "table.fill") return 17;
+    return -1;
+}
 
 // 0xFB prefix (GC)
-const OPCODE_FB = {
-  'struct.new': 0x00, 'struct.new_default': 0x01,
-  'struct.get': 0x02, 'struct.get_s': 0x03, 'struct.get_u': 0x04, 'struct.set': 0x05,
-  'array.new': 0x06, 'array.new_default': 0x07, 'array.new_fixed': 0x08,
-  'array.new_data': 0x09, 'array.new_elem': 0x0a,
-  'array.get': 0x0b, 'array.get_s': 0x0c, 'array.get_u': 0x0d, 'array.set': 0x0e,
-  'array.len': 0x0f, 'array.fill': 0x10, 'array.copy': 0x11,
-  'array.init_data': 0x12, 'array.init_elem': 0x13,
-  'ref.test': 0x14, 'ref.cast': 0x16,
-  'br_on_cast': 0x18, 'br_on_cast_fail': 0x19,
-  'any.convert_extern': 0x1a, 'extern.convert_any': 0x1b,
-  'ref.i31': 0x1c, 'i31.get_s': 0x1d, 'i31.get_u': 0x1e,
-};
+function lookupOpcodeFB(op) {
+  if (op === "struct.new") return 0x00;
+  if (op === "struct.new_default") return 0x01;
+  if (op === "struct.get") return 0x02;
+  if (op === "struct.get_s") return 0x03;
+  if (op === "struct.get_u") return 0x04;
+  if (op === "struct.set") return 0x05;
+  if (op === "array.new") return 0x06;
+  if (op === "array.new_default") return 0x07;
+  if (op === "array.new_fixed") return 0x08;
+  if (op === "array.new_data") return 0x09;
+  if (op === "array.new_elem") return 0x0a;
+  if (op === "array.get") return 0x0b;
+  if (op === "array.get_s") return 0x0c;
+  if (op === "array.get_u") return 0x0d;
+  if (op === "array.set") return 0x0e;
+  if (op === "array.len") return 0x0f;
+  if (op === "array.fill") return 0x10;
+  if (op === "array.copy") return 0x11;
+  if (op === "array.init_data") return 0x12;
+  if (op === "array.init_elem") return 0x13;
+  if (op === "ref.test") return 0x14;
+  if (op === "ref.cast") return 0x16;
+  if (op === "br_on_cast") return 0x18;
+  if (op === "br_on_cast_fail") return 0x19;
+  if (op === "any.convert_extern") return 0x1a;
+  if (op === "extern.convert_any") return 0x1b;
+  if (op === "ref.i31") return 0x1c;
+  if (op === "i31.get_s") return 0x1d;
+  if (op === "i31.get_u") return 0x1e;
+    return -1;
+}
 
 // 0xFD prefix (SIMD)
-const OPCODE_FD = {
-  'v128.load': 0, 'v128.load8x8_s': 1, 'v128.load8x8_u': 2,
-  'v128.load16x4_s': 3, 'v128.load16x4_u': 4, 'v128.load32x2_s': 5, 'v128.load32x2_u': 6,
-  'v128.load8_splat': 7, 'v128.load16_splat': 8, 'v128.load32_splat': 9, 'v128.load64_splat': 10,
-  'v128.store': 11, 'v128.const': 12, 'i8x16.shuffle': 13, 'i8x16.swizzle': 14,
-  'i8x16.splat': 15, 'i16x8.splat': 16, 'i32x4.splat': 17, 'i64x2.splat': 18,
-  'f32x4.splat': 19, 'f64x2.splat': 20,
-  'i8x16.extract_lane_s': 21, 'i8x16.extract_lane_u': 22, 'i8x16.replace_lane': 23,
-  'i16x8.extract_lane_s': 24, 'i16x8.extract_lane_u': 25, 'i16x8.replace_lane': 26,
-  'i32x4.extract_lane': 27, 'i32x4.replace_lane': 28,
-  'i64x2.extract_lane': 29, 'i64x2.replace_lane': 30,
-  'f32x4.extract_lane': 31, 'f32x4.replace_lane': 32,
-  'f64x2.extract_lane': 33, 'f64x2.replace_lane': 34,
-  'i8x16.eq': 35, 'i8x16.ne': 36, 'i8x16.lt_s': 37, 'i8x16.lt_u': 38,
-  'i8x16.gt_s': 39, 'i8x16.gt_u': 40, 'i8x16.le_s': 41, 'i8x16.le_u': 42,
-  'i8x16.ge_s': 43, 'i8x16.ge_u': 44,
-  'i16x8.eq': 45, 'i16x8.ne': 46, 'i16x8.lt_s': 47, 'i16x8.lt_u': 48,
-  'i16x8.gt_s': 49, 'i16x8.gt_u': 50, 'i16x8.le_s': 51, 'i16x8.le_u': 52,
-  'i16x8.ge_s': 53, 'i16x8.ge_u': 54,
-  'i32x4.eq': 55, 'i32x4.ne': 56, 'i32x4.lt_s': 57, 'i32x4.lt_u': 58,
-  'i32x4.gt_s': 59, 'i32x4.gt_u': 60, 'i32x4.le_s': 61, 'i32x4.le_u': 62,
-  'i32x4.ge_s': 63, 'i32x4.ge_u': 64,
-  'i64x2.eq': 214, 'i64x2.ne': 215, 'i64x2.lt_s': 216, 'i64x2.gt_s': 217,
-  'i64x2.le_s': 218, 'i64x2.ge_s': 219,
-  'f32x4.eq': 65, 'f32x4.ne': 66, 'f32x4.lt': 67, 'f32x4.gt': 68, 'f32x4.le': 69, 'f32x4.ge': 70,
-  'f64x2.eq': 71, 'f64x2.ne': 72, 'f64x2.lt': 73, 'f64x2.gt': 74, 'f64x2.le': 75, 'f64x2.ge': 76,
-  'v128.not': 77, 'v128.and': 78, 'v128.andnot': 79, 'v128.or': 80, 'v128.xor': 81,
-  'v128.bitselect': 82, 'v128.any_true': 83,
-  'v128.load8_lane': 84, 'v128.load16_lane': 85, 'v128.load32_lane': 86, 'v128.load64_lane': 87,
-  'v128.store8_lane': 88, 'v128.store16_lane': 89, 'v128.store32_lane': 90, 'v128.store64_lane': 91,
-  'v128.load32_zero': 92, 'v128.load64_zero': 93,
-  'f32x4.demote_f64x2_zero': 94, 'f64x2.promote_low_f32x4': 95,
-  'i8x16.abs': 96, 'i8x16.neg': 97, 'i8x16.popcnt': 98, 'i8x16.all_true': 99,
-  'i8x16.bitmask': 100, 'i8x16.narrow_i16x8_s': 101, 'i8x16.narrow_i16x8_u': 102,
-  'f32x4.ceil': 103, 'f32x4.floor': 104, 'f32x4.trunc': 105, 'f32x4.nearest': 106,
-  'i8x16.shl': 107, 'i8x16.shr_s': 108, 'i8x16.shr_u': 109,
-  'i8x16.add': 110, 'i8x16.add_sat_s': 111, 'i8x16.add_sat_u': 112,
-  'i8x16.sub': 113, 'i8x16.sub_sat_s': 114, 'i8x16.sub_sat_u': 115,
-  'f64x2.ceil': 116, 'f64x2.floor': 117,
-  'i8x16.min_s': 118, 'i8x16.min_u': 119, 'i8x16.max_s': 120, 'i8x16.max_u': 121,
-  'f64x2.trunc': 122, 'i8x16.avgr_u': 123,
-  'i16x8.extadd_pairwise_i8x16_s': 124, 'i16x8.extadd_pairwise_i8x16_u': 125,
-  'i32x4.extadd_pairwise_i16x8_s': 126, 'i32x4.extadd_pairwise_i16x8_u': 127,
-  'i16x8.abs': 128, 'i16x8.neg': 129, 'i16x8.q15mulr_sat_s': 130, 'i16x8.all_true': 131,
-  'i16x8.bitmask': 132, 'i16x8.narrow_i32x4_s': 133, 'i16x8.narrow_i32x4_u': 134,
-  'i16x8.extend_low_i8x16_s': 135, 'i16x8.extend_high_i8x16_s': 136,
-  'i16x8.extend_low_i8x16_u': 137, 'i16x8.extend_high_i8x16_u': 138,
-  'i16x8.shl': 139, 'i16x8.shr_s': 140, 'i16x8.shr_u': 141,
-  'i16x8.add': 142, 'i16x8.add_sat_s': 143, 'i16x8.add_sat_u': 144,
-  'i16x8.sub': 145, 'i16x8.sub_sat_s': 146, 'i16x8.sub_sat_u': 147,
-  'f64x2.nearest': 148,
-  'i16x8.mul': 149, 'i16x8.min_s': 150, 'i16x8.min_u': 151, 'i16x8.max_s': 152, 'i16x8.max_u': 153,
-  'i16x8.avgr_u': 155, 'i16x8.extmul_low_i8x16_s': 156, 'i16x8.extmul_high_i8x16_s': 157,
-  'i16x8.extmul_low_i8x16_u': 158, 'i16x8.extmul_high_i8x16_u': 159,
-  'i32x4.abs': 160, 'i32x4.neg': 161, 'i32x4.all_true': 163, 'i32x4.bitmask': 164,
-  'i32x4.extend_low_i16x8_s': 167, 'i32x4.extend_high_i16x8_s': 168,
-  'i32x4.extend_low_i16x8_u': 169, 'i32x4.extend_high_i16x8_u': 170,
-  'i32x4.shl': 171, 'i32x4.shr_s': 172, 'i32x4.shr_u': 173,
-  'i32x4.add': 174, 'i32x4.sub': 177, 'i32x4.mul': 181,
-  'i32x4.min_s': 182, 'i32x4.min_u': 183, 'i32x4.max_s': 184, 'i32x4.max_u': 185,
-  'i32x4.dot_i16x8_s': 186,
-  'i32x4.extmul_low_i16x8_s': 188, 'i32x4.extmul_high_i16x8_s': 189,
-  'i32x4.extmul_low_i16x8_u': 190, 'i32x4.extmul_high_i16x8_u': 191,
-  'i64x2.abs': 192, 'i64x2.neg': 193, 'i64x2.all_true': 195, 'i64x2.bitmask': 196,
-  'i64x2.extend_low_i32x4_s': 199, 'i64x2.extend_high_i32x4_s': 200,
-  'i64x2.extend_low_i32x4_u': 201, 'i64x2.extend_high_i32x4_u': 202,
-  'i64x2.shl': 203, 'i64x2.shr_s': 204, 'i64x2.shr_u': 205,
-  'i64x2.add': 206, 'i64x2.sub': 209, 'i64x2.mul': 213,
-  'i64x2.extmul_low_i32x4_s': 220, 'i64x2.extmul_high_i32x4_s': 221,
-  'i64x2.extmul_low_i32x4_u': 222, 'i64x2.extmul_high_i32x4_u': 223,
-  'f32x4.abs': 224, 'f32x4.neg': 225, 'f32x4.sqrt': 227,
-  'f32x4.add': 228, 'f32x4.sub': 229, 'f32x4.mul': 230, 'f32x4.div': 231,
-  'f32x4.min': 232, 'f32x4.max': 233, 'f32x4.pmin': 234, 'f32x4.pmax': 235,
-  'f64x2.abs': 236, 'f64x2.neg': 237, 'f64x2.sqrt': 239,
-  'f64x2.add': 240, 'f64x2.sub': 241, 'f64x2.mul': 242, 'f64x2.div': 243,
-  'f64x2.min': 244, 'f64x2.max': 245, 'f64x2.pmin': 246, 'f64x2.pmax': 247,
-  'i32x4.trunc_sat_f32x4_s': 248, 'i32x4.trunc_sat_f32x4_u': 249,
-  'f32x4.convert_i32x4_s': 250, 'f32x4.convert_i32x4_u': 251,
-  'i32x4.trunc_sat_f64x2_s_zero': 252, 'i32x4.trunc_sat_f64x2_u_zero': 253,
-  'f64x2.convert_low_i32x4_s': 254, 'f64x2.convert_low_i32x4_u': 255,
-};
+function lookupOpcodeFD(op) {
+  if (op === "v128.load") return 0;
+  if (op === "v128.load8x8_s") return 1;
+  if (op === "v128.load8x8_u") return 2;
+  if (op === "v128.load16x4_s") return 3;
+  if (op === "v128.load16x4_u") return 4;
+  if (op === "v128.load32x2_s") return 5;
+  if (op === "v128.load32x2_u") return 6;
+  if (op === "v128.load8_splat") return 7;
+  if (op === "v128.load16_splat") return 8;
+  if (op === "v128.load32_splat") return 9;
+  if (op === "v128.load64_splat") return 10;
+  if (op === "v128.store") return 11;
+  if (op === "v128.const") return 12;
+  if (op === "i8x16.shuffle") return 13;
+  if (op === "i8x16.swizzle") return 14;
+  if (op === "i8x16.splat") return 15;
+  if (op === "i16x8.splat") return 16;
+  if (op === "i32x4.splat") return 17;
+  if (op === "i64x2.splat") return 18;
+  if (op === "f32x4.splat") return 19;
+  if (op === "f64x2.splat") return 20;
+  if (op === "i8x16.extract_lane_s") return 21;
+  if (op === "i8x16.extract_lane_u") return 22;
+  if (op === "i8x16.replace_lane") return 23;
+  if (op === "i16x8.extract_lane_s") return 24;
+  if (op === "i16x8.extract_lane_u") return 25;
+  if (op === "i16x8.replace_lane") return 26;
+  if (op === "i32x4.extract_lane") return 27;
+  if (op === "i32x4.replace_lane") return 28;
+  if (op === "i64x2.extract_lane") return 29;
+  if (op === "i64x2.replace_lane") return 30;
+  if (op === "f32x4.extract_lane") return 31;
+  if (op === "f32x4.replace_lane") return 32;
+  if (op === "f64x2.extract_lane") return 33;
+  if (op === "f64x2.replace_lane") return 34;
+  if (op === "i8x16.eq") return 35;
+  if (op === "i8x16.ne") return 36;
+  if (op === "i8x16.lt_s") return 37;
+  if (op === "i8x16.lt_u") return 38;
+  if (op === "i8x16.gt_s") return 39;
+  if (op === "i8x16.gt_u") return 40;
+  if (op === "i8x16.le_s") return 41;
+  if (op === "i8x16.le_u") return 42;
+  if (op === "i8x16.ge_s") return 43;
+  if (op === "i8x16.ge_u") return 44;
+  if (op === "i16x8.eq") return 45;
+  if (op === "i16x8.ne") return 46;
+  if (op === "i16x8.lt_s") return 47;
+  if (op === "i16x8.lt_u") return 48;
+  if (op === "i16x8.gt_s") return 49;
+  if (op === "i16x8.gt_u") return 50;
+  if (op === "i16x8.le_s") return 51;
+  if (op === "i16x8.le_u") return 52;
+  if (op === "i16x8.ge_s") return 53;
+  if (op === "i16x8.ge_u") return 54;
+  if (op === "i32x4.eq") return 55;
+  if (op === "i32x4.ne") return 56;
+  if (op === "i32x4.lt_s") return 57;
+  if (op === "i32x4.lt_u") return 58;
+  if (op === "i32x4.gt_s") return 59;
+  if (op === "i32x4.gt_u") return 60;
+  if (op === "i32x4.le_s") return 61;
+  if (op === "i32x4.le_u") return 62;
+  if (op === "i32x4.ge_s") return 63;
+  if (op === "i32x4.ge_u") return 64;
+  if (op === "i64x2.eq") return 214;
+  if (op === "i64x2.ne") return 215;
+  if (op === "i64x2.lt_s") return 216;
+  if (op === "i64x2.gt_s") return 217;
+  if (op === "i64x2.le_s") return 218;
+  if (op === "i64x2.ge_s") return 219;
+  if (op === "f32x4.eq") return 65;
+  if (op === "f32x4.ne") return 66;
+  if (op === "f32x4.lt") return 67;
+  if (op === "f32x4.gt") return 68;
+  if (op === "f32x4.le") return 69;
+  if (op === "f32x4.ge") return 70;
+  if (op === "f64x2.eq") return 71;
+  if (op === "f64x2.ne") return 72;
+  if (op === "f64x2.lt") return 73;
+  if (op === "f64x2.gt") return 74;
+  if (op === "f64x2.le") return 75;
+  if (op === "f64x2.ge") return 76;
+  if (op === "v128.not") return 77;
+  if (op === "v128.and") return 78;
+  if (op === "v128.andnot") return 79;
+  if (op === "v128.or") return 80;
+  if (op === "v128.xor") return 81;
+  if (op === "v128.bitselect") return 82;
+  if (op === "v128.any_true") return 83;
+  if (op === "v128.load8_lane") return 84;
+  if (op === "v128.load16_lane") return 85;
+  if (op === "v128.load32_lane") return 86;
+  if (op === "v128.load64_lane") return 87;
+  if (op === "v128.store8_lane") return 88;
+  if (op === "v128.store16_lane") return 89;
+  if (op === "v128.store32_lane") return 90;
+  if (op === "v128.store64_lane") return 91;
+  if (op === "v128.load32_zero") return 92;
+  if (op === "v128.load64_zero") return 93;
+  if (op === "f32x4.demote_f64x2_zero") return 94;
+  if (op === "f64x2.promote_low_f32x4") return 95;
+  if (op === "i8x16.abs") return 96;
+  if (op === "i8x16.neg") return 97;
+  if (op === "i8x16.popcnt") return 98;
+  if (op === "i8x16.all_true") return 99;
+  if (op === "i8x16.bitmask") return 100;
+  if (op === "i8x16.narrow_i16x8_s") return 101;
+  if (op === "i8x16.narrow_i16x8_u") return 102;
+  if (op === "f32x4.ceil") return 103;
+  if (op === "f32x4.floor") return 104;
+  if (op === "f32x4.trunc") return 105;
+  if (op === "f32x4.nearest") return 106;
+  if (op === "i8x16.shl") return 107;
+  if (op === "i8x16.shr_s") return 108;
+  if (op === "i8x16.shr_u") return 109;
+  if (op === "i8x16.add") return 110;
+  if (op === "i8x16.add_sat_s") return 111;
+  if (op === "i8x16.add_sat_u") return 112;
+  if (op === "i8x16.sub") return 113;
+  if (op === "i8x16.sub_sat_s") return 114;
+  if (op === "i8x16.sub_sat_u") return 115;
+  if (op === "f64x2.ceil") return 116;
+  if (op === "f64x2.floor") return 117;
+  if (op === "i8x16.min_s") return 118;
+  if (op === "i8x16.min_u") return 119;
+  if (op === "i8x16.max_s") return 120;
+  if (op === "i8x16.max_u") return 121;
+  if (op === "f64x2.trunc") return 122;
+  if (op === "i8x16.avgr_u") return 123;
+  if (op === "i16x8.extadd_pairwise_i8x16_s") return 124;
+  if (op === "i16x8.extadd_pairwise_i8x16_u") return 125;
+  if (op === "i32x4.extadd_pairwise_i16x8_s") return 126;
+  if (op === "i32x4.extadd_pairwise_i16x8_u") return 127;
+  if (op === "i16x8.abs") return 128;
+  if (op === "i16x8.neg") return 129;
+  if (op === "i16x8.q15mulr_sat_s") return 130;
+  if (op === "i16x8.all_true") return 131;
+  if (op === "i16x8.bitmask") return 132;
+  if (op === "i16x8.narrow_i32x4_s") return 133;
+  if (op === "i16x8.narrow_i32x4_u") return 134;
+  if (op === "i16x8.extend_low_i8x16_s") return 135;
+  if (op === "i16x8.extend_high_i8x16_s") return 136;
+  if (op === "i16x8.extend_low_i8x16_u") return 137;
+  if (op === "i16x8.extend_high_i8x16_u") return 138;
+  if (op === "i16x8.shl") return 139;
+  if (op === "i16x8.shr_s") return 140;
+  if (op === "i16x8.shr_u") return 141;
+  if (op === "i16x8.add") return 142;
+  if (op === "i16x8.add_sat_s") return 143;
+  if (op === "i16x8.add_sat_u") return 144;
+  if (op === "i16x8.sub") return 145;
+  if (op === "i16x8.sub_sat_s") return 146;
+  if (op === "i16x8.sub_sat_u") return 147;
+  if (op === "f64x2.nearest") return 148;
+  if (op === "i16x8.mul") return 149;
+  if (op === "i16x8.min_s") return 150;
+  if (op === "i16x8.min_u") return 151;
+  if (op === "i16x8.max_s") return 152;
+  if (op === "i16x8.max_u") return 153;
+  if (op === "i16x8.avgr_u") return 155;
+  if (op === "i16x8.extmul_low_i8x16_s") return 156;
+  if (op === "i16x8.extmul_high_i8x16_s") return 157;
+  if (op === "i16x8.extmul_low_i8x16_u") return 158;
+  if (op === "i16x8.extmul_high_i8x16_u") return 159;
+  if (op === "i32x4.abs") return 160;
+  if (op === "i32x4.neg") return 161;
+  if (op === "i32x4.all_true") return 163;
+  if (op === "i32x4.bitmask") return 164;
+  if (op === "i32x4.extend_low_i16x8_s") return 167;
+  if (op === "i32x4.extend_high_i16x8_s") return 168;
+  if (op === "i32x4.extend_low_i16x8_u") return 169;
+  if (op === "i32x4.extend_high_i16x8_u") return 170;
+  if (op === "i32x4.shl") return 171;
+  if (op === "i32x4.shr_s") return 172;
+  if (op === "i32x4.shr_u") return 173;
+  if (op === "i32x4.add") return 174;
+  if (op === "i32x4.sub") return 177;
+  if (op === "i32x4.mul") return 181;
+  if (op === "i32x4.min_s") return 182;
+  if (op === "i32x4.min_u") return 183;
+  if (op === "i32x4.max_s") return 184;
+  if (op === "i32x4.max_u") return 185;
+  if (op === "i32x4.dot_i16x8_s") return 186;
+  if (op === "i32x4.extmul_low_i16x8_s") return 188;
+  if (op === "i32x4.extmul_high_i16x8_s") return 189;
+  if (op === "i32x4.extmul_low_i16x8_u") return 190;
+  if (op === "i32x4.extmul_high_i16x8_u") return 191;
+  if (op === "i64x2.abs") return 192;
+  if (op === "i64x2.neg") return 193;
+  if (op === "i64x2.all_true") return 195;
+  if (op === "i64x2.bitmask") return 196;
+  if (op === "i64x2.extend_low_i32x4_s") return 199;
+  if (op === "i64x2.extend_high_i32x4_s") return 200;
+  if (op === "i64x2.extend_low_i32x4_u") return 201;
+  if (op === "i64x2.extend_high_i32x4_u") return 202;
+  if (op === "i64x2.shl") return 203;
+  if (op === "i64x2.shr_s") return 204;
+  if (op === "i64x2.shr_u") return 205;
+  if (op === "i64x2.add") return 206;
+  if (op === "i64x2.sub") return 209;
+  if (op === "i64x2.mul") return 213;
+  if (op === "i64x2.extmul_low_i32x4_s") return 220;
+  if (op === "i64x2.extmul_high_i32x4_s") return 221;
+  if (op === "i64x2.extmul_low_i32x4_u") return 222;
+  if (op === "i64x2.extmul_high_i32x4_u") return 223;
+  if (op === "f32x4.abs") return 224;
+  if (op === "f32x4.neg") return 225;
+  if (op === "f32x4.sqrt") return 227;
+  if (op === "f32x4.add") return 228;
+  if (op === "f32x4.sub") return 229;
+  if (op === "f32x4.mul") return 230;
+  if (op === "f32x4.div") return 231;
+  if (op === "f32x4.min") return 232;
+  if (op === "f32x4.max") return 233;
+  if (op === "f32x4.pmin") return 234;
+  if (op === "f32x4.pmax") return 235;
+  if (op === "f64x2.abs") return 236;
+  if (op === "f64x2.neg") return 237;
+  if (op === "f64x2.sqrt") return 239;
+  if (op === "f64x2.add") return 240;
+  if (op === "f64x2.sub") return 241;
+  if (op === "f64x2.mul") return 242;
+  if (op === "f64x2.div") return 243;
+  if (op === "f64x2.min") return 244;
+  if (op === "f64x2.max") return 245;
+  if (op === "f64x2.pmin") return 246;
+  if (op === "f64x2.pmax") return 247;
+  if (op === "i32x4.trunc_sat_f32x4_s") return 248;
+  if (op === "i32x4.trunc_sat_f32x4_u") return 249;
+  if (op === "f32x4.convert_i32x4_s") return 250;
+  if (op === "f32x4.convert_i32x4_u") return 251;
+  if (op === "i32x4.trunc_sat_f64x2_s_zero") return 252;
+  if (op === "i32x4.trunc_sat_f64x2_u_zero") return 253;
+  if (op === "f64x2.convert_low_i32x4_s") return 254;
+  if (op === "f64x2.convert_low_i32x4_u") return 255;
+    return -1;
+}
 
 // ============================================================================
 // TREE HELPERS — walk the concrete parse tree from the adapter
@@ -318,12 +659,27 @@ const OPCODE_FD = {
 
 function tChildren(node) { return (node && node.children) || []; }
 
-function tChild(node, ...types) {
-  return tChildren(node).find(c => types.includes(c.type));
+function tChild(node, t0, t1, t2, t3) {
+  var list = tChildren(node);
+  for (var i = 0; i < list.length; i++) {
+    var ty = list[i].type;
+    if (ty === t0 || (t1 !== undefined && ty === t1) || (t2 !== undefined && ty === t2) || (t3 !== undefined && ty === t3)) {
+      return list[i];
+    }
+  }
+  return undefined;
 }
 
-function tChildrenOfType(node, ...types) {
-  return tChildren(node).filter(c => types.includes(c.type));
+function tChildrenOfType(node, t0, t1, t2, t3) {
+  var list = tChildren(node);
+  var out = [];
+  for (var i = 0; i < list.length; i++) {
+    var ty = list[i].type;
+    if (ty === t0 || (t1 !== undefined && ty === t1) || (t2 !== undefined && ty === t2) || (t3 !== undefined && ty === t3)) {
+      out.push(list[i]);
+    }
+  }
+  return out;
 }
 
 function tAllTerminals(node) {
@@ -374,9 +730,9 @@ function parseNum(text) {
   if (!text) return 0;
   text = text.trim().replace(/_/g, '');
   if (text.startsWith('+')) text = text.slice(1);
-  if (text === 'inf') return Infinity;
-  if (text === '-inf') return -Infinity;
-  if (text.startsWith('nan') || text.startsWith('-nan') || text.startsWith('+nan')) return NaN;
+  if (text === 'inf') return 1.0 / 0.0;
+  if (text === '-inf') return -1.0 / 0.0;
+  if (text.startsWith('nan') || text.startsWith('-nan') || text.startsWith('+nan')) return 0.0 / 0.0;
   if (text.startsWith('0x') || text.startsWith('0X')) return parseInt(text, 16);
   if (text.includes('.') || text.toLowerCase().includes('e')) return parseFloat(text);
   return parseInt(text, 10) || 0;
@@ -409,34 +765,35 @@ function parseI64Pair(text) {
 // MODULE CONTEXT — builds index spaces from parse tree
 // ============================================================================
 
-class ModuleContext {
-  constructor(tree) {
-    this.tree = tree;
+function createModuleContext(tree) {
+  return {
+    tree: tree,
+    rawFuncWats: null,
     // Flattened subtype index space used by typeidx references.
-    this.types = [];
+    types: [],
     // Concrete rectype entries as they appear in the type section.
-    this.typeEntries = [];
-    this.funcs = [];
-    this.tables = [];
-    this.mems = [];
-    this.globals = [];
-    this.tags = [];
-    this.exports = [];
-    this.imports = [];
-    this.elems = [];
-    this.datas = [];
-    this.start = null;
-    this.funcDefs = [];
-    this.globalDefs = [];
-    this.typeIds = new Map();
-    this.funcIds = new Map();
-    this.tableIds = new Map();
-    this.memIds = new Map();
-    this.globalIds = new Map();
-    this.tagIds = new Map();
-    this.elemIds = new Map();
-    this.dataIds = new Map();
-  }
+    typeEntries: [],
+    funcs: [],
+    tables: [],
+    mems: [],
+    globals: [],
+    tags: [],
+    exports: [],
+    imports: [],
+    elems: [],
+    datas: [],
+    start: null,
+    funcDefs: [],
+    globalDefs: [],
+    typeIds: new Map(),
+    funcIds: new Map(),
+    tableIds: new Map(),
+    memIds: new Map(),
+    globalIds: new Map(),
+    tagIds: new Map(),
+    elemIds: new Map(),
+    dataIds: new Map()
+  };
 }
 
 // ============================================================================
@@ -512,20 +869,20 @@ function parseValueType(vtNode) {
   const terms = tAllTerminals(vtNode);
   if (terms.some(t => t.text === 'ref')) return terms.map(t => t.text).join(' ');
   for (const t of terms) {
-    if (ValTypeCode[t.text] !== undefined) return t.text;
+    if (lookupValTypeCode(t.text) !== -1) return t.text;
   }
   throw new Error(`Unknown value type ${terms.map(t => t.text).join(' ')}`);
 }
 
 function encodeValueType(type, ctx) {
-  if (ValTypeCode[type] !== undefined) return Buffer.from([ValTypeCode[type]]);
-  const match = /^\(\s*ref\s+(null\s+)?([^\s()]+)\s*\)$/.exec(type);
+  if (lookupValTypeCode(type) !== -1) return Buffer.from([lookupValTypeCode(type)]);
+  const match = type.match(/^\(\s*ref\s+(null\s+)?([^\s()]+)\s*\)$/);
   if (!match) throw new Error(`Unknown value type ${type}`);
   return Buffer.concat([Buffer.from([match[1] ? 0x63 : 0x64]), encodeHeapType(match[2], ctx)]);
 }
 
 function encodeHeapType(heap, ctx) {
-  if (HeapTypeCode[heap] !== undefined) return Buffer.from([HeapTypeCode[heap]]);
+  if (lookupHeapTypeCode(heap) !== -1) return Buffer.from([lookupHeapTypeCode(heap)]);
   const index = heap.startsWith('$') ? ctx.typeIds.get(heap) : /^\d+$/.test(heap) ? Number(heap) : undefined;
   if (!Number.isInteger(index) || index < 0 || index > 0xffffffff) throw new Error(`Unknown heap type ${heap}`);
   return encodeSLEB33Index(index);
@@ -548,8 +905,8 @@ function parseStorageType(stNode) {
   const pt = tFindFirst(stNode, 'packType');
   if (pt) {
     const terms = tAllTerminals(pt).map(t => t.text);
-    if (terms.includes('i8')) return { kind: 'packed', code: PackedTypeCode.i8 };
-    if (terms.includes('i16')) return { kind: 'packed', code: PackedTypeCode.i16 };
+    if (terms.includes('i8')) return { kind: 'packed', code: lookupPackedTypeCode('i8') };
+    if (terms.includes('i16')) return { kind: 'packed', code: lookupPackedTypeCode('i16') };
   }
   const vt = tFindFirst(stNode, 'valueType');
   if (vt) return { kind: 'val', value: parseValueType(vt) };
@@ -642,14 +999,26 @@ function addSingleTypeEntry(ctx, subtypeDesc) {
   ctx.typeEntries.push({ kind: 'single', subtype: subtypeDesc });
 }
 
+function sigArraysEqual(a, b) {
+  const arrA = a || [];
+  const arrB = b || [];
+  if (arrA.length !== arrB.length) return false;
+  for (let i = 0; i < arrA.length; i++) {
+    if (arrA[i] !== arrB[i]) return false;
+  }
+  return true;
+}
+
 function findOrAddFuncType(ctx, sig) {
   if (!sig || sig.kind !== 'func') sig = { kind: 'func', params: [], results: [] };
-  const sigKey = JSON.stringify({ kind: 'func', params: sig.params || [], results: sig.results || [] });
-  const idx = ctx.types.findIndex(t => {
-    if (!t || t.kind !== 'func') return false;
-    return JSON.stringify({ kind: 'func', params: t.params || [], results: t.results || [] }) === sigKey;
-  });
-  if (idx !== -1) return idx;
+  for (let i = 0; i < ctx.types.length; i++) {
+    const t = ctx.types[i];
+    if (t && t.kind === 'func') {
+      if (sigArraysEqual(t.params, sig.params) && sigArraysEqual(t.results, sig.results)) {
+        return i;
+      }
+    }
+  }
   const newIdx = ctx.types.length;
   addSingleTypeEntry(ctx, sig);
   return newIdx;
@@ -839,6 +1208,10 @@ function genTypeSection(ctx) {
     : ctx.types.map(t => ({ kind: 'single', subtype: t }));
   if (!entries.length) return null;
 
+  function emitStorage(storage) {
+    return storage.kind === 'packed' ? Buffer.from([storage.code]) : encodeValueType(storage.value, ctx);
+  }
+
   function emitCompType(desc) {
     if (!desc || desc.kind === 'func') {
       const params = desc && desc.params ? desc.params : [];
@@ -867,10 +1240,6 @@ function genTypeSection(ctx) {
     }
 
     throw new Error(`Unknown composite type ${desc.kind}`);
-  }
-
-  function emitStorage(storage) {
-    return storage.kind === 'packed' ? Buffer.from([storage.code]) : encodeValueType(storage.value, ctx);
   }
 
   function emitSubtype(desc) {
@@ -1119,7 +1488,9 @@ function genCodeSection(ctx) {
   if (!ctx.funcDefs.length) return null;
   const bodies = ctx.funcDefs.map((fd, i) => {
     if (ctx.rawFuncWats && ctx.rawFuncWats[i]) {
-      const fTree = new WATParser(`(module ${ctx.rawFuncWats[i]})`).parse();
+      const wrappedFuncWat = '(module ' + ctx.rawFuncWats[i] + ')';
+      const fParser = new WATParser(wrappedFuncWat);
+      const fTree = fParser.parse();
       const mod = tFindFirst(fTree, 'module');
       const mfs = mod ? tChildrenOfType(mod, 'moduleField') : [];
       const fNode = mfs[0] ? tChild(mfs[0], 'funcDef') : null;
@@ -1171,7 +1542,7 @@ function buildLocalCtx(ctx, funcNode, defIndex) {
         localTypes.push(parseValueType(vt)); slot++;
       }
     } else {
-      const typeTerms = tAllTerminals(ld).filter(t => ValTypeCode[t.text]);
+      const typeTerms = tAllTerminals(ld).filter(t => lookupValTypeCode(t.text) !== -1);
       for (const tt of typeTerms) { if (name) localMap.set(name, slot); localTypes.push(tt.text); slot++; }
     }
   }
@@ -1405,7 +1776,10 @@ function emitIf(node, ctx, localCtx) {
 
   // Folded if form: (if (result ..) (cond...) (then ...) (else ...))
   // Condition instructions must be emitted BEFORE opcode 0x04.
-  const thenPos = direct.findIndex(c => c && c.text === 'then');
+  let thenPos = -1;
+  for (let i = 0; i < direct.length; i++) {
+    if (direct[i] && direct[i].text === 'then') { thenPos = i; break; }
+  }
   if (thenPos !== -1) {
     const parts = [];
     for (let i = 0; i < thenPos; i++) {
@@ -1418,8 +1792,8 @@ function emitIf(node, ctx, localCtx) {
     parts.push(Buffer.from([0x04]), emitBlockType(bt, ctx));
 
     let hasElse = false;
-    for (let i = thenPos + 1; i < direct.length; i++) {
-      const child = direct[i];
+    for (let j = (thenPos + 1) | 0; j < direct.length; j++) {
+      const child = direct[j];
       if (!child) continue;
       if (child.text === 'else') {
         parts.push(Buffer.from([0x05]));
@@ -1471,18 +1845,23 @@ function emitIf(node, ctx, localCtx) {
 function emitMemarg(node, ctx, op) {
   const ma = tFindFirst(node, 'memarg');
   const terms = ma ? tAllTerminals(ma).map(t => t.text) : [];
-  const offsetAt = terms.indexOf('offset=');
-  const alignAt = terms.indexOf('align=');
+  let offsetAt = -1;
+  let alignAt = -1;
+  for (let i = 0; i < terms.length; i++) {
+    if (terms[i] === 'offset=' && offsetAt === -1) offsetAt = i;
+    if (terms[i] === 'align=' && alignAt === -1) alignAt = i;
+  }
   const offset = offsetAt < 0 ? 0 : Number(terms[offsetAt + 1]);
   const align = alignAt < 0 ? naturalAlignment(op) : Math.log2(Number(terms[alignAt + 1]));
-  if (!Number.isInteger(offset) || offset < 0 || offset > 0xffffffff) throw new Error(`Invalid ${op} memory32 offset ${offset}`);
-  if (!Number.isInteger(align) || align < 0 || align > naturalAlignment(op)) throw new Error(`Invalid ${op} alignment`);
+  if (Math.floor(offset) !== offset || offset < 0 || offset > 4294967295.0) throw new Error(`Invalid ${op} memory32 offset ${offset}`);
+  if (Math.floor(align) !== align || align < 0 || align > naturalAlignment(op)) throw new Error(`Invalid ${op} alignment`);
   const memoryIndex = resolveMemoryIndex(tFindFirst(node, 'memidx'), ctx);
-  return Buffer.concat([
+  const memParts = [
     encodeULEB128(align | (memoryIndex ? 0x40 : 0)),
-    ...(memoryIndex ? [encodeULEB128(memoryIndex)] : []),
     encodeULEB128(offset)
-  ]);
+  ];
+  if (memoryIndex) memParts.splice(1, 0, encodeULEB128(memoryIndex));
+  return Buffer.concat(memParts);
 }
 
 function resolveMemoryIndex(indexNode, ctx) {
@@ -1497,7 +1876,7 @@ function resolveMemoryIndex(indexNode, ctx) {
 
 function emitHeapType(node, ctx) {
   const terms = tAllTerminals(node).map(t => t.text);
-  const heap = terms.find(t => HeapTypeCode[t] !== undefined || /^\d+$/.test(t) || t.startsWith('$'));
+  const heap = terms.find(t => lookupHeapTypeCode(t) !== -1 || /^\d+$/.test(t) || t.startsWith('$'));
   if (heap === undefined) throw new Error(`Unknown heap type ${terms.join(' ')}`);
   return encodeHeapType(heap, ctx);
 }
@@ -1508,7 +1887,8 @@ function encodeSLEB33Index(index) {
   do {
     const byte = remaining & 0x7f;
     remaining = Math.floor(remaining / 128);
-    const more = remaining !== 0 || (byte & 0x40) !== 0;
+    const signBitSet = (byte & 0x40) ? 1 : 0;
+    const more = remaining !== 0 || signBitSet !== 0;
     bytes.push(byte | (more ? 0x80 : 0));
     if (!more) break;
   } while (true);
@@ -1528,8 +1908,10 @@ function resolveLocal(node, localCtx) {
 function withPushedLabel(localCtx, labelName) {
   const base = localCtx || { localMap: new Map(), localTypes: [], paramCount: 0, labelStack: [] };
   return {
-    ...base,
-    labelStack: [labelName || null, ...(base.labelStack || [])],
+    localMap: base.localMap,
+    localTypes: base.localTypes,
+    paramCount: base.paramCount,
+    labelStack: [labelName || null].concat(base.labelStack || [])
   };
 }
 
@@ -1538,8 +1920,9 @@ function resolveLabelIdx(node, localCtx) {
   const terms = tAllTerminals(node);
   const idTerm = terms.find(t => t.text && t.text.startsWith('$'));
   if (idTerm && localCtx && Array.isArray(localCtx.labelStack)) {
-    const idx = localCtx.labelStack.findIndex(x => x === idTerm.text);
-    if (idx !== -1) return idx;
+    for (let i = 0; i < localCtx.labelStack.length; i++) {
+      if (localCtx.labelStack[i] === idTerm.text) return i;
+    }
   }
   const natTerm = terms.find(t => t.type === 'nat' || (t.text && /^\d+$/.test(t.text)));
   if (natTerm) return parseInt(natTerm.text, 10);
@@ -1547,9 +1930,17 @@ function resolveLabelIdx(node, localCtx) {
 }
 
 function getIdMap(indexType, ctx) {
-  return { typeidx: ctx.typeIds, funcidx: ctx.funcIds, tableidx: ctx.tableIds,
-           memidx: ctx.memIds, globalidx: ctx.globalIds, tagidx: ctx.tagIds,
-           elemidx: ctx.elemIds, dataidx: ctx.dataIds }[indexType] || new Map();
+  var map = {
+    typeidx: ctx.typeIds,
+    funcidx: ctx.funcIds,
+    tableidx: ctx.tableIds,
+    memidx: ctx.memIds,
+    globalidx: ctx.globalIds,
+    tagidx: ctx.tagIds,
+    elemidx: ctx.elemIds,
+    dataidx: ctx.dataIds
+  };
+  return map[indexType] || new Map();
 }
 
 function isMemLoadStore(op) {
@@ -1558,21 +1949,21 @@ function isMemLoadStore(op) {
 
 function emitNonBlock(node, ctx, localCtx) {
   const terms = tAllTerminals(node);
-  const opTerm = terms.find(t => t.type === 'dottedName' || OPCODE[t.text] !== undefined
-    || OPCODE_FB[t.text] !== undefined || OPCODE_FC[t.text] !== undefined
-    || OPCODE_FD[t.text] !== undefined);
+  const opTerm = terms.find(t => t.type === 'dottedName' || lookupOpcode(t.text) !== -1
+    || lookupOpcodeFB(t.text) !== -1 || lookupOpcodeFC(t.text) !== -1
+    || lookupOpcodeFD(t.text) !== -1);
   const op = opTerm ? opTerm.text : (terms[0] ? terms[0].text : null);
   if (!op) return Buffer.alloc(0);
 
   const parts = [];
 
   // GC (0xFB)
-  if (OPCODE_FB[op] !== undefined) {
-    parts.push(Buffer.from([0xfb]), encodeULEB128(OPCODE_FB[op]));
+  if (lookupOpcodeFB(op) !== -1) {
+    parts.push(Buffer.from([0xfb]), encodeULEB128(lookupOpcodeFB(op)));
     if (op === 'ref.test' || op === 'ref.cast') {
       const rt = tChild(node, 'reftype');
       const nullable = rt && tAllTerminals(rt).some(t => ['null', 'funcref', 'externref', 'exnref'].includes(t.text));
-      parts[1] = encodeULEB128(OPCODE_FB[op] + (nullable ? 1 : 0));
+      parts[1] = encodeULEB128(lookupOpcodeFB(op) + (nullable ? 1 : 0));
       parts.push(emitHeapType(rt || node, ctx));
     } else if (op === 'br_on_cast' || op === 'br_on_cast_fail') {
       const labelIdx = resolveLabelIdx(tFindFirst(node, 'labelidx'), localCtx);
@@ -1609,8 +2000,8 @@ function emitNonBlock(node, ctx, localCtx) {
   }
 
   // SIMD (0xFD)
-  if (OPCODE_FD[op] !== undefined) {
-    parts.push(Buffer.from([0xfd]), encodeULEB128(OPCODE_FD[op]));
+  if (lookupOpcodeFD(op) !== -1) {
+    parts.push(Buffer.from([0xfd]), encodeULEB128(lookupOpcodeFD(op)));
     if (op === 'v128.const') {
       const constant = tFindFirst(node, 'simdConst');
       const laneTerms = tAllTerminals(constant);
@@ -1636,10 +2027,10 @@ function emitNonBlock(node, ctx, localCtx) {
         for (let i = 0; i < laneBytes.length; i++) {
           if (i < 4) {
             laneBytes[i] = lo & 0xff;
-            lo >>>= 8;
+            lo = lo >>> 8;
           } else {
             laneBytes[i] = hi & 0xff;
-            hi >>>= 8;
+            hi = hi >>> 8;
           }
         }
         return laneBytes;
@@ -1658,8 +2049,9 @@ function emitNonBlock(node, ctx, localCtx) {
         const laneT = laneNode && tAllTerminals(laneNode).find(t => t.type === 'nat');
         if (!laneT) throw new Error(`${op} requires a lane index`);
         const lane = Number(laneT.text);
-        const bits = /(?:load|store)(8|16|32|64)_lane/.exec(op);
-        const laneCount = bits ? 128 / Number(bits[1]) : 128 / Number(op.match(/^[if](8|16|32|64)x/)[1]);
+        const bits = op.match(/(?:load|store)(8|16|32|64)_lane/);
+        const laneWidthStr = bits ? bits[1] : op.match(/^[if](8|16|32|64)x/)[1];
+        const laneCount = 128 / Number(laneWidthStr);
         if (!Number.isInteger(lane) || lane < 0 || lane >= laneCount) throw new Error(`Invalid ${op} lane ${lane}`);
         parts.push(Buffer.from([lane]));
       }
@@ -1668,8 +2060,8 @@ function emitNonBlock(node, ctx, localCtx) {
   }
 
   // Misc (0xFC)
-  if (OPCODE_FC[op] !== undefined) {
-    parts.push(Buffer.from([0xfc]), encodeULEB128(OPCODE_FC[op]));
+  if (lookupOpcodeFC(op) !== -1) {
+    parts.push(Buffer.from([0xfc]), encodeULEB128(lookupOpcodeFC(op)));
     if (op === 'memory.init') {
       // Parser maps `memory.init a b` operands as memidx then dataidx.
       // Binary encoding for 0xFC/8 is dataidx then memidx.
@@ -1699,8 +2091,8 @@ function emitNonBlock(node, ctx, localCtx) {
   }
 
   // Single-byte opcodes
-  const opcode = OPCODE[op];
-  if (opcode === undefined) return Buffer.alloc(0); // unknown — skip
+  const opcode = lookupOpcode(op);
+  if (opcode === -1) return Buffer.alloc(0); // unknown — skip
   parts.push(Buffer.from([opcode]));
 
   if (op === 'i32.const') {
@@ -1708,7 +2100,7 @@ function emitNonBlock(node, ctx, localCtx) {
     parts.push(encodeSLEB128(t ? (parseI64Pair(t.text).lo | 0) : 0));
   } else if (op === 'i64.const') {
     const t = terms.find(t => t.text && /^-?\d/.test(t.text));
-    parts.push(encodeSLEB128(t ? parseI64Pair(t.text) : { lo: 0, hi: 0 }));
+    parts.push(encodeSLEB128Pair(t ? parseI64Pair(t.text) : { lo: 0, hi: 0 }));
   } else if (op === 'f32.const') {
     const value = tFindFirst(node, 'floatValue');
     parts.push(encodeWatFloat(value && tAllTerminals(value).map(t => t.text).join(''), 32));
@@ -1801,7 +2193,7 @@ function normalizeSignedConstImmediates(sourceWat) {
 
   // Accept signed integer literals in i32.const while keeping exact i32 bits.
   out = out.replace(/\bi32\.const\s+-(\d+)\b/g, (_, n) => {
-    const wrapped = (0x100000000 - (parseInt(n, 10) >>> 0)) >>> 0;
+    const wrapped = (-(parseInt(n, 10) | 0)) >>> 0;
     return `i32.const ${wrapped.toString()}`;
   });
 
@@ -1833,7 +2225,8 @@ function normalizeWatCode(source) {
       let closed = false;
       while (offset < source.length) {
         if (source[offset] === '\\') offset += 2;
-        else if (source[offset++] === '"') { closed = true; break; }
+        else if (source[offset] === '"') { offset++; closed = true; break; }
+        else offset++;
       }
       if (!closed) throw new Error(`Unterminated WAT string at offset ${protectedStart}`);
     } else if (lineComment) {
@@ -1891,7 +2284,8 @@ function splitModuleFunctionsForStreaming(wat) {
         i++;
         while (i < s.length) {
           if (s[i] === '\\') i += 2;
-          else if (s[i++] === '"') break;
+          else if (s[i] === '"') { i++; break; }
+          else i++;
         }
         continue;
       }
@@ -1955,7 +2349,8 @@ function splitModuleFunctionsForStreaming(wat) {
       i++;
       while (i < wat.length) {
         if (wat[i] === '\\') i += 2;
-        else if (wat[i++] === '"') break;
+        else if (wat[i] === '"') { i++; break; }
+        else i++;
       }
       continue;
     }
@@ -2007,20 +2402,23 @@ class WatAssembler {
     if (normalizedWat.length > 500000) {
       const split = splitModuleFunctionsForStreaming(normalizedWat);
       if (split && split.rawFuncWats.length > 0) {
-        tree = new WATParser(split.skeletonWat).parse();
+        const splitParser = new WATParser(split.skeletonWat);
+        tree = splitParser.parse();
         rawFuncWats = split.rawFuncWats;
       } else {
-        tree = new WATParser(normalizedWat).parse();
+        const fullParser = new WATParser(normalizedWat);
+        tree = fullParser.parse();
       }
     } else {
-      tree = new WATParser(normalizedWat).parse();
+      const fullParser = new WATParser(normalizedWat);
+      tree = fullParser.parse();
     }
-    const ctx = new ModuleContext(tree);
+    const ctx = createModuleContext(tree);
     ctx.rawFuncWats = rawFuncWats;
     buildSymbolTables(ctx);
     resolveExportsAndStart(ctx);
     const codeSection = genCodeSection(ctx);
-    const sections = [
+    const rawSections = [
       Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
       genTypeSection(ctx),
       genImportSection(ctx),
@@ -2034,8 +2432,12 @@ class WatAssembler {
       genElementSection(ctx),
       genDataCountSection(ctx),
       codeSection,
-      genDataSection(ctx),
-    ].filter(Boolean);
+      genDataSection(ctx)
+    ];
+    const sections = [];
+    for (let i = 0; i < rawSections.length; i++) {
+      if (rawSections[i]) sections.push(rawSections[i]);
+    }
     return Buffer.concat(sections);
   }
 }
