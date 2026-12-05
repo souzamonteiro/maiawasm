@@ -14,11 +14,11 @@ const { decodeUTF8, decodeWatString: decodeString, quoteWatBytes } = require('./
 // ============================================================================
 
 function encodeULEB128(value) {
-  var v = value >>> 0;
+  var v = value | 0;
   const bytes = [];
   do {
     let b = v & 0x7f;
-    v = v >>> 7;
+    v = (v >>> 7) | 0;
     if (v !== 0) b |= 0x80;
     bytes.push(b);
   } while (v !== 0);
@@ -27,14 +27,14 @@ function encodeULEB128(value) {
 
 function i64FromNumber(value) {
   var v = value | 0;
-  return { lo: v >>> 0, hi: (v < 0 ? -1 : 0) >>> 0 };
+  return { lo: v, hi: (v < 0 ? -1 : 0) };
 }
 
 function i64Neg(pair) {
   var plo = pair.lo | 0;
   var phi = pair.hi | 0;
-  var lo = (~plo + 1) >>> 0;
-  var hi = (~phi + (lo === 0 ? 1 : 0)) >>> 0;
+  var lo = (~plo + 1) | 0;
+  var hi = (~phi + (lo === 0 ? 1 : 0)) | 0;
   return { lo: lo, hi: hi };
 }
 
@@ -50,15 +50,23 @@ function i64MulAdd(pair, mul, add) {
   var p2 = a2 * mul + Math.floor(p1 / 65536);
   var p3 = a3 * mul + Math.floor(p2 / 65536);
   return {
-    lo: (((p1 & 0xffff) << 16) | (p0 & 0xffff)) >>> 0,
-    hi: (((p3 & 0xffff) << 16) | (p2 & 0xffff)) >>> 0
+    lo: (((p1 & 0xffff) << 16) | (p0 & 0xffff)) | 0,
+    hi: (((p3 & 0xffff) << 16) | (p2 & 0xffff)) | 0
   };
 }
 
 function i64ToDecString(pair) {
-  var hi = (pair.hi | 0) >>> 0;
-  var lo = (pair.lo | 0) >>> 0;
-  if (hi === 0) return String(lo);
+  var hiI = pair.hi | 0;
+  var loI = pair.lo | 0;
+  var hiH = (hiI >>> 16) & 0xffff;
+  var hiL = hiI & 0xffff;
+  var loH = (loI >>> 16) & 0xffff;
+  var loL = loI & 0xffff;
+  var hi = 0.0;
+  hi = hiH * 65536.0 + hiL;
+  var lo = 0.0;
+  lo = loH * 65536.0 + loL;
+  if (hi === 0.0) return String(lo);
   var digits = [];
   while (hi > 0 || lo > 0) {
     var qHi = Math.floor(hi / 10);
@@ -68,7 +76,7 @@ function i64ToDecString(pair) {
     var rem = numLo - qLo * 10;
     digits.push(String(rem));
     hi = qHi;
-    lo = qLo >>> 0;
+    lo = qLo;
   }
   return digits.reverse().join('');
 }
@@ -2017,13 +2025,17 @@ function emitNonBlock(node, ctx, localCtx) {
           const val32 = pair.lo | 0;
           const minVal = -(1 << (width - 1));
           const maxVal = Math.pow(2, width);
-          if ((text.trim()[0] === '-' && val32 < minVal) || (text.trim()[0] !== '-' && (pair.hi !== 0 || pair.lo >= maxVal))) {
+          const u32H = (val32 >>> 16) & 0xffff;
+          const u32L = val32 & 0xffff;
+          var u32 = 0.0;
+          u32 = u32H * 65536.0 + u32L;
+          if ((text.trim()[0] === '-' && val32 < minVal) || (text.trim()[0] !== '-' && (pair.hi !== 0 || u32 >= maxVal))) {
             throw new Error(`Invalid ${shape} lane ${text}`);
           }
         }
         const laneBytes = Buffer.alloc(width / 8);
-        let lo = pair.lo;
-        let hi = pair.hi;
+        let lo = pair.lo | 0;
+        let hi = pair.hi | 0;
         for (let i = 0; i < laneBytes.length; i++) {
           if (i < 4) {
             laneBytes[i] = lo & 0xff;
@@ -2189,19 +2201,55 @@ function normalizeBulkTableShorthands(sourceWat) {
 }
 
 function normalizeSignedConstImmediates(sourceWat) {
-  let out = sourceWat;
+  let out = String(sourceWat || '');
 
   // Accept signed integer literals in i32.const while keeping exact i32 bits.
-  out = out.replace(/\bi32\.const\s+-(\d+)\b/g, (_, n) => {
-    const wrapped = (-(parseInt(n, 10) | 0)) >>> 0;
-    return `i32.const ${wrapped.toString()}`;
-  });
+  const i32Parts = [];
+  let i32Pos = 0 | 0;
+  while (i32Pos < out.length) {
+    const sub = out.slice(i32Pos);
+    const m = sub.match(/\bi32\.const\s+-(\d+)\b/);
+    if (!m) {
+      if (i32Pos === 0) break;
+      i32Parts.push(sub);
+      break;
+    }
+    const idx = m.index | 0;
+    if (idx > 0) i32Parts.push(sub.slice(0, idx));
+    const w32 = (-(parseInt(m[1], 10) | 0)) | 0;
+    var u32Num = 0.0;
+    if (w32 < 0) {
+      var wH = (w32 >>> 16) & 0xffff;
+      var wL = w32 & 0xffff;
+      u32Num = wH * 65536.0 + wL;
+    } else {
+      u32Num = w32 + 0.0;
+    }
+    const u32Str = String(u32Num);
+    i32Parts.push(`i32.const ${u32Str}`);
+    i32Pos = (i32Pos + idx + m[0].length) | 0;
+  }
+  if (i32Parts.length > 0) out = i32Parts.join('');
 
   // Accept signed integer literals in i64.const while keeping exact i64 bits.
-  out = out.replace(/\bi64\.const\s+-(\d+)\b/g, (_, n) => {
-    const wrapped = parseI64Pair('-' + n);
-    return `i64.const ${i64ToDecString(wrapped)}`;
-  });
+  const i64Parts = [];
+  let i64Pos = 0 | 0;
+  while (i64Pos < out.length) {
+    const sub = out.slice(i64Pos);
+    const m = sub.match(/\bi64\.const\s+-(\d+)\b/);
+    if (!m) {
+      if (i64Pos === 0) break;
+      i64Parts.push(sub);
+      break;
+    }
+    const idx = m.index | 0;
+    if (idx > 0) i64Parts.push(sub.slice(0, idx));
+    const negStr = '-' + String(m[1]);
+    const wrapped = parseI64Pair(negStr);
+    i64Parts.push(`i64.const ${i64ToDecString(wrapped)}`);
+    i64Pos = (i64Pos + idx + m[0].length) | 0;
+  }
+  if (i64Parts.length > 0) out = i64Parts.join('');
 
   return out;
 }

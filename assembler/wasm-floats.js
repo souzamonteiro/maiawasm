@@ -388,18 +388,18 @@ function encodeWatFloat(text, width) {
         hi = sigPair[1];
       } else {
         if (width === 32) {
-          lo = (((encodedExp & 0xff) << 23) | (sigPair[0] & 0x7fffff)) >>> 0;
+          lo = (((encodedExp & 0xff) << 23) | (sigPair[0] & 0x7fffff)) | 0;
         } else {
           lo = sigPair[0];
-          hi = (((encodedExp & 0x7ff) << 20) | (sigPair[1] & 0xfffff)) >>> 0;
+          hi = (((encodedExp & 0x7ff) << 20) | (sigPair[1] & 0xfffff)) | 0;
         }
       }
     }
   }
 
   if (negative) {
-    if (width === 32) lo = (lo | 0x80000000) >>> 0;
-    else hi = (hi | 0x80000000) >>> 0;
+    if (width === 32) lo = (lo | 0x80000000) | 0;
+    else hi = (hi | 0x80000000) | 0;
   }
 
   var byteCount = width / 8;

@@ -10,6 +10,8 @@ const ASM_DIR = path.join(ROOT_DIR, 'assembler');
 const OUT_DIR = path.join(ROOT_DIR, 'out');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 const MAIAJS_DIR = path.resolve(ROOT_DIR, '../maiajs');
+const MAIACPP_DIR = path.resolve(ROOT_DIR, '../maiacpp');
+const MAIAC_DIR = path.resolve(ROOT_DIR, '../maiac');
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -75,7 +77,7 @@ function watParseInt(str, radix) {
   } else if (base === 16 && (s.slice(i, i + 2) === '0x' || s.slice(i, i + 2) === '0X')) {
     i = (i + 2) | 0;
   }
-  var val = 0 | 0;
+  var val = 0.0;
   for (; i < s.length; i = (i + 1) | 0) {
     var c = s.charCodeAt(i) | 0;
     var d = -1 | 0;
@@ -83,16 +85,35 @@ function watParseInt(str, radix) {
     else if (c >= 65 && c <= 90) d = (c - 55) | 0;
     else if (c >= 97 && c <= 122) d = (c - 87) | 0;
     if (d < 0 || d >= base) break;
-    val = (val * base + d) | 0;
+    val = val * base + d;
   }
-  return (neg ? -val : val) | 0;
+  var n = 0.0;
+  if (neg) n = 0.0 - val;
+  else n = val;
+  var out = 0 | 0;
+  if (n >= 2147483648.0 && n <= 4294967295.0) {
+    out = (n - 4294967296.0) | 0;
+    return out;
+  }
+  if (n < -2147483648.0 && n >= -4294967296.0) {
+    out = (n + 4294967296.0) | 0;
+    return out;
+  }
+  out = n | 0;
+  return out;
 }
 function watFloor(x) {
-  var i = x | 0;
-  return (x < i) ? ((i - 1) | 0) : i;
+  if (x >= -2147483648 && x <= 2147483647) {
+    var i = x | 0;
+    return (x < i) ? (i - 1) : i;
+  }
+  return x;
 }
 function watTrunc(x) {
-  return (x | 0);
+  if (x >= -2147483648 && x <= 2147483647) {
+    return (x | 0);
+  }
+  return x;
 }
 function watLog2(x) {
   var v = x | 0;
@@ -172,31 +193,26 @@ function ptcTerminal(c, type, text, pos) {
   }
 }
 function ptcCheckpoint(c) {
-  var mark = [];
-  for (var i = 0; i < c.stack.length; i++) {
-    mark.push({ node: c.stack[i], len: c.stack[i].children.length });
-  }
-  return mark;
+  var slen = c.stack.length;
+  var tlen = slen > 0 ? c.stack[slen - 1].children.length : 0;
+  return (slen * 1048576) + tlen;
 }
 function ptcRestore(c, mark) {
-  if (!Array.isArray(mark)) return;
-  while (c.stack.length > mark.length) {
+  var m = mark | 0;
+  var slen = (m / 1048576) | 0;
+  var tlen = m % 1048576;
+  while (c.stack.length > slen) {
     c.stack.pop();
   }
-  for (var i = 0; i < mark.length; i++) {
-    var node = mark[i].node;
-    var len = mark[i].len;
-    while (node.children.length > len) {
-      node.children.pop();
+  if (slen > 0 && c.stack.length === slen) {
+    var topNode = c.stack[slen - 1];
+    while (topNode.children.length > tlen) {
+      topNode.children.pop();
     }
   }
 }
 `)
-    .replace(/new\s+ParseTreeCollector\(\)/g, 'ptcCreate()')
-    .replace(
-      /parse\s*\(\s*inputLabel\s*=\s*'WAT input'\s*\)\s*\{[\s\S]*?return collector\.root;\s*\}\s*catch\s*\(err\)\s*\{[\s\S]*?\n  \}/,
-      "parse(inputLabel = 'WAT input') {\n    const collector = ptcCreate();\n    const parser = new Parser(this.input, collector);\n    parser.parse();\n    if (!collector.root) throw new Error('Parser produced no tree');\n    return collector.root;\n  }"
-    );
+    .replace(/new\s+ParseTreeCollector\(\)/g, 'ptcCreate()');
   adapterSrc = adapterSrc.replace(
     /for\s*\(\s*const\s*\{\s*node\s*,\s*len\s*\}\s*of\s*mark\s*\)\s*\{\s*node\.children\.length\s*=\s*len;\s*\}/,
     'for (let i = 0; i < mark.length; i++) { mark[i].node.children.length = mark[i].len; }'
@@ -261,8 +277,8 @@ execFileSync(
 console.log('[3/6] Transpiling C++ -> C...');
 const cppStdout = execFileSync(
   process.execPath,
-  [path.join(MAIAJS_DIR, 'maiacpp/compiler/cpp-compiler.js'), bundleCpp],
-  { cwd: MAIAJS_DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  [path.join(MAIACPP_DIR, 'compiler/cpp-compiler.js'), bundleCpp],
+  { cwd: MAIACPP_DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
 );
 fs.writeFileSync(bundleC, cppStdout.split(/\r?\n/).slice(2).join('\n'), 'utf8');
 
@@ -276,7 +292,7 @@ execFileSync(
 console.log('[5/6] Compiling C -> WAT...');
 const cToWatScript = `
 const fs = require('fs');
-const { compileSource } = require(${JSON.stringify(path.join(MAIAJS_DIR, 'maiac/compiler/c-compiler.js'))});
+const { compileSource } = require(${JSON.stringify(path.join(MAIAC_DIR, 'compiler/c-compiler.js'))});
 const src = fs.readFileSync(${JSON.stringify(bundleC)}, 'utf8');
 const r = compileSource(src, { validate: false, serializeParseTrees: false });
 fs.writeFileSync(${JSON.stringify(bundleWat)}, r.wat, 'utf8');
