@@ -2255,45 +2255,61 @@ function normalizeSignedConstImmediates(sourceWat) {
 }
 
 function normalizeWatCode(source) {
+  const src = String(source || '');
   const parts = [];
-  let start = 0;
-  let offset = 0;
-  while (offset < source.length) {
-    const quoted = source[offset] === '"';
-    const lineComment = source.startsWith(';;', offset);
-    const blockComment = source.startsWith('(;', offset);
-    if (!quoted && !lineComment && !blockComment) {
-      offset++;
-      continue;
+  const srcLen = src.length | 0;
+  let start = 0 | 0;
+  let offset = 0 | 0;
+  while (offset < srcLen) {
+    const qPos = src.indexOf('"', offset) | 0;
+    const lcPos = src.indexOf(';;', offset) | 0;
+    const bcPos = src.indexOf('(;', offset) | 0;
+    let nextPos = srcLen;
+    let kind = 0 | 0;
+    if (qPos >= 0 && qPos < nextPos) { nextPos = qPos; kind = 1 | 0; }
+    if (lcPos >= 0 && lcPos < nextPos) { nextPos = lcPos; kind = 2 | 0; }
+    if (bcPos >= 0 && bcPos < nextPos) { nextPos = bcPos; kind = 3 | 0; }
+    if (kind === 0) break;
+    offset = nextPos;
+    if (offset > start) {
+      parts.push(normalizeSignedConstImmediates(normalizeBulkTableShorthands(src.slice(start, offset))));
     }
-    parts.push(normalizeSignedConstImmediates(normalizeBulkTableShorthands(source.slice(start, offset))));
     const protectedStart = offset;
-    if (quoted) {
-      offset++;
+    if (kind === 1) {
+      offset = (offset + 1) | 0;
       let closed = false;
-      while (offset < source.length) {
-        if (source[offset] === '\\') offset += 2;
-        else if (source[offset] === '"') { offset++; closed = true; break; }
-        else offset++;
+      while (offset < srcLen) {
+        const ch = src.charCodeAt(offset) | 0;
+        if (ch === 92) offset = (offset + 2) | 0;
+        else if (ch === 34) { offset = (offset + 1) | 0; closed = true; break; }
+        else offset = (offset + 1) | 0;
       }
       if (!closed) throw new Error(`Unterminated WAT string at offset ${protectedStart}`);
-    } else if (lineComment) {
-      while (offset < source.length && source[offset] !== '\n' && source[offset] !== '\r') offset++;
+    } else if (kind === 2) {
+      const nlPos = src.indexOf('\n', offset) | 0;
+      const crPos = src.indexOf('\r', offset) | 0;
+      let endPos = srcLen;
+      if (nlPos >= 0 && nlPos < endPos) endPos = nlPos;
+      if (crPos >= 0 && crPos < endPos) endPos = crPos;
+      offset = endPos;
     } else {
-      let depth = 1;
-      offset += 2;
-      while (offset < source.length && depth > 0) {
-        if (source.startsWith('(;', offset)) { depth++; offset += 2; }
-        else if (source.startsWith(';)', offset)) { depth--; offset += 2; }
-        else offset++;
+      let depth = 1 | 0;
+      offset = (offset + 2) | 0;
+      while (offset < srcLen && depth > 0) {
+        const openNext = src.indexOf('(;', offset) | 0;
+        const closeNext = src.indexOf(';)', offset) | 0;
+        if (closeNext < 0) { offset = srcLen; break; }
+        if (openNext >= 0 && openNext < closeNext) { depth = (depth + 1) | 0; offset = (openNext + 2) | 0; }
+        else { depth = (depth - 1) | 0; offset = (closeNext + 2) | 0; }
       }
     }
-    const protectedText = source.slice(protectedStart, offset);
-    // Canonical byte escapes avoid UTF-16 lexer limitations for astral scalars.
-    parts.push(quoted ? quoteWatBytes(decodeString(protectedText)) : protectedText);
+    const protectedText = src.slice(protectedStart, offset);
+    parts.push(kind === 1 ? quoteWatBytes(decodeString(protectedText)) : protectedText);
     start = offset;
   }
-  parts.push(normalizeSignedConstImmediates(normalizeBulkTableShorthands(source.slice(start))));
+  if (start < srcLen) {
+    parts.push(normalizeSignedConstImmediates(normalizeBulkTableShorthands(src.slice(start))));
+  }
   return parts.join('');
 }
 

@@ -181,20 +181,20 @@ function bnFromDigits(digits, isHex) {
 }
 
 function bnToU32Pair(a) {
-  var lo = 0;
-  var hi = 0;
+  var lo = 0 | 0;
+  var hi = 0 | 0;
   for (var bit = 0; bit < 32; bit++) {
-    if (bnGetBit(a, bit)) lo = (lo | (1 << bit)) >>> 0;
+    if (bnGetBit(a, bit)) lo = (lo | (1 << bit)) | 0;
   }
   for (var bit2 = 0; bit2 < 32; bit2++) {
-    if (bnGetBit(a, 32 + bit2)) hi = (hi | (1 << bit2)) >>> 0;
+    if (bnGetBit(a, 32 + bit2)) hi = (hi | (1 << bit2)) | 0;
   }
-  return [lo >>> 0, hi >>> 0];
+  return [lo, hi];
 }
 
 function u32PairToHex(lo, hi) {
-  var hiHex = hi ? hi.toString(16) : '';
-  var loHex = (lo >>> 0).toString(16);
+  var hiHex = hi ? ((hi | 0) >>> 0).toString(16) : '';
+  var loHex = ((lo | 0) >>> 0).toString(16);
   if (hiHex) {
     while (loHex.length < 8) loHex = '0' + loHex;
     return hiHex + loHex;
@@ -307,10 +307,10 @@ function encodeWatFloat(text, width) {
     }
     var pPair = bnToU32Pair(payloadBn);
     if (width === 32) {
-      lo = (0x7f800000 | pPair[0]) >>> 0;
+      lo = (0x7f800000 | pPair[0]) | 0;
     } else {
       lo = pPair[0];
-      hi = (0x7ff00000 | pPair[1]) >>> 0;
+      hi = (0x7ff00000 | pPair[1]) | 0;
     }
   } else {
     var isHex = magnitude.startsWith('0x') || magnitude.startsWith('0X');

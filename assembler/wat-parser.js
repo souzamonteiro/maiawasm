@@ -7,6 +7,57 @@ class Lexer {
     this.templateDepth = 0;
     this.templateBraceDepthStack = [];
     this.tokenPatterns = [    { type: 'TOKEN__28_', regex: /^\(/ },    { type: 'TOKEN_module', regex: /^module/ },    { type: 'TOKEN__29_', regex: /^\)/ },    { type: 'TOKEN_type', regex: /^type/ },    { type: 'TOKEN_rec', regex: /^rec/ },    { type: 'TOKEN_sub', regex: /^sub/ },    { type: 'TOKEN_final', regex: /^final/ },    { type: 'TOKEN_func', regex: /^func/ },    { type: 'TOKEN_struct', regex: /^struct/ },    { type: 'TOKEN_array', regex: /^array/ },    { type: 'TOKEN_field', regex: /^field/ },    { type: 'TOKEN_mut', regex: /^mut/ },    { type: 'TOKEN_i8', regex: /^i8/ },    { type: 'TOKEN_i16', regex: /^i16/ },    { type: 'TOKEN_tag', regex: /^tag/ },    { type: 'TOKEN_global', regex: /^global/ },    { type: 'TOKEN_memory', regex: /^memory/ },    { type: 'TOKEN_table', regex: /^table/ },    { type: 'TOKEN_local', regex: /^local/ },    { type: 'TOKEN_export', regex: /^export/ },    { type: 'TOKEN_import', regex: /^import/ },    { type: 'TOKEN_start', regex: /^start/ },    { type: 'TOKEN_data', regex: /^data/ },    { type: 'TOKEN_elem', regex: /^elem/ },    { type: 'TOKEN_declare', regex: /^declare/ },    { type: 'TOKEN_item', regex: /^item/ },    { type: 'TOKEN_offset', regex: /^offset/ },    { type: 'TOKEN_block', regex: /^block/ },    { type: 'TOKEN_loop', regex: /^loop/ },    { type: 'TOKEN_if', regex: /^if/ },    { type: 'TOKEN_then', regex: /^then/ },    { type: 'TOKEN_else', regex: /^else/ },    { type: 'TOKEN_try', regex: /^try/ },    { type: 'TOKEN_try_5F_table', regex: /^try_table/ },    { type: 'TOKEN_catch', regex: /^catch/ },    { type: 'TOKEN_catch_5F_ref', regex: /^catch_ref/ },    { type: 'TOKEN_catch_5F_all', regex: /^catch_all/ },    { type: 'TOKEN_catch_5F_all_5F_ref', regex: /^catch_all_ref/ },    { type: 'TOKEN_end', regex: /^end/ },    { type: 'TOKEN_nop', regex: /^nop/ },    { type: 'TOKEN_unreachable', regex: /^unreachable/ },    { type: 'TOKEN_drop', regex: /^drop/ },    { type: 'TOKEN_return', regex: /^return/ },    { type: 'TOKEN_throw_5F_ref', regex: /^throw_ref/ },    { type: 'TOKEN_select', regex: /^select/ },    { type: 'TOKEN_local_2E_get', regex: /^local\.get/ },    { type: 'TOKEN_local_2E_set', regex: /^local\.set/ },    { type: 'TOKEN_local_2E_tee', regex: /^local\.tee/ },    { type: 'TOKEN_global_2E_get', regex: /^global\.get/ },    { type: 'TOKEN_global_2E_set', regex: /^global\.set/ },    { type: 'TOKEN_table_2E_get', regex: /^table\.get/ },    { type: 'TOKEN_table_2E_set', regex: /^table\.set/ },    { type: 'TOKEN_table_2E_size', regex: /^table\.size/ },    { type: 'TOKEN_table_2E_grow', regex: /^table\.grow/ },    { type: 'TOKEN_table_2E_fill', regex: /^table\.fill/ },    { type: 'TOKEN_table_2E_copy', regex: /^table\.copy/ },    { type: 'TOKEN_table_2E_init', regex: /^table\.init/ },    { type: 'TOKEN_elem_2E_drop', regex: /^elem\.drop/ },    { type: 'TOKEN_memory_2E_size', regex: /^memory\.size/ },    { type: 'TOKEN_memory_2E_grow', regex: /^memory\.grow/ },    { type: 'TOKEN_memory_2E_fill', regex: /^memory\.fill/ },    { type: 'TOKEN_memory_2E_copy', regex: /^memory\.copy/ },    { type: 'TOKEN_memory_2E_init', regex: /^memory\.init/ },    { type: 'TOKEN_data_2E_drop', regex: /^data\.drop/ },    { type: 'TOKEN_ref_2E_null', regex: /^ref\.null/ },    { type: 'TOKEN_ref_2E_func', regex: /^ref\.func/ },    { type: 'TOKEN_ref_2E_is_5F_null', regex: /^ref\.is_null/ },    { type: 'TOKEN_ref_2E_as_5F_non_5F_null', regex: /^ref\.as_non_null/ },    { type: 'TOKEN_ref_2E_eq', regex: /^ref\.eq/ },    { type: 'TOKEN_ref_2E_test', regex: /^ref\.test/ },    { type: 'TOKEN_ref_2E_cast', regex: /^ref\.cast/ },    { type: 'TOKEN_struct_2E_new', regex: /^struct\.new/ },    { type: 'TOKEN_struct_2E_new_5F_default', regex: /^struct\.new_default/ },    { type: 'TOKEN_struct_2E_get', regex: /^struct\.get/ },    { type: 'TOKEN_struct_2E_get_5F_s', regex: /^struct\.get_s/ },    { type: 'TOKEN_struct_2E_get_5F_u', regex: /^struct\.get_u/ },    { type: 'TOKEN_struct_2E_set', regex: /^struct\.set/ },    { type: 'TOKEN_array_2E_new', regex: /^array\.new/ },    { type: 'TOKEN_array_2E_new_5F_default', regex: /^array\.new_default/ },    { type: 'TOKEN_array_2E_new_5F_fixed', regex: /^array\.new_fixed/ },    { type: 'TOKEN_array_2E_new_5F_data', regex: /^array\.new_data/ },    { type: 'TOKEN_array_2E_new_5F_elem', regex: /^array\.new_elem/ },    { type: 'TOKEN_array_2E_get', regex: /^array\.get/ },    { type: 'TOKEN_array_2E_get_5F_s', regex: /^array\.get_s/ },    { type: 'TOKEN_array_2E_get_5F_u', regex: /^array\.get_u/ },    { type: 'TOKEN_array_2E_set', regex: /^array\.set/ },    { type: 'TOKEN_array_2E_len', regex: /^array\.len/ },    { type: 'TOKEN_array_2E_fill', regex: /^array\.fill/ },    { type: 'TOKEN_array_2E_copy', regex: /^array\.copy/ },    { type: 'TOKEN_array_2E_init_5F_data', regex: /^array\.init_data/ },    { type: 'TOKEN_array_2E_init_5F_elem', regex: /^array\.init_elem/ },    { type: 'TOKEN_ref_2E_i31', regex: /^ref\.i31/ },    { type: 'TOKEN_i31_2E_get_5F_s', regex: /^i31\.get_s/ },    { type: 'TOKEN_i31_2E_get_5F_u', regex: /^i31\.get_u/ },    { type: 'TOKEN_any_2E_convert_5F_extern', regex: /^any\.convert_extern/ },    { type: 'TOKEN_extern_2E_convert_5F_any', regex: /^extern\.convert_any/ },    { type: 'TOKEN_call', regex: /^call/ },    { type: 'TOKEN_call_5F_ref', regex: /^call_ref/ },    { type: 'TOKEN_call_5F_indirect', regex: /^call_indirect/ },    { type: 'TOKEN_return_5F_call', regex: /^return_call/ },    { type: 'TOKEN_return_5F_call_5F_ref', regex: /^return_call_ref/ },    { type: 'TOKEN_return_5F_call_5F_indirect', regex: /^return_call_indirect/ },    { type: 'TOKEN_br', regex: /^br/ },    { type: 'TOKEN_br_5F_if', regex: /^br_if/ },    { type: 'TOKEN_br_5F_table', regex: /^br_table/ },    { type: 'TOKEN_br_5F_on_5F_null', regex: /^br_on_null/ },    { type: 'TOKEN_br_5F_on_5F_non_5F_null', regex: /^br_on_non_null/ },    { type: 'TOKEN_br_5F_on_5F_cast', regex: /^br_on_cast/ },    { type: 'TOKEN_br_5F_on_5F_cast_5F_fail', regex: /^br_on_cast_fail/ },    { type: 'TOKEN_throw', regex: /^throw/ },    { type: 'TOKEN_rethrow', regex: /^rethrow/ },    { type: 'TOKEN_f32_2E_const', regex: /^f32\.const/ },    { type: 'TOKEN_f64_2E_const', regex: /^f64\.const/ },    { type: 'TOKEN_i32_2E_load', regex: /^i32\.load/ },    { type: 'TOKEN_i64_2E_load', regex: /^i64\.load/ },    { type: 'TOKEN_f32_2E_load', regex: /^f32\.load/ },    { type: 'TOKEN_f64_2E_load', regex: /^f64\.load/ },    { type: 'TOKEN_i32_2E_load8_5F_s', regex: /^i32\.load8_s/ },    { type: 'TOKEN_i32_2E_load8_5F_u', regex: /^i32\.load8_u/ },    { type: 'TOKEN_i32_2E_load16_5F_s', regex: /^i32\.load16_s/ },    { type: 'TOKEN_i32_2E_load16_5F_u', regex: /^i32\.load16_u/ },    { type: 'TOKEN_i64_2E_load8_5F_s', regex: /^i64\.load8_s/ },    { type: 'TOKEN_i64_2E_load8_5F_u', regex: /^i64\.load8_u/ },    { type: 'TOKEN_i64_2E_load16_5F_s', regex: /^i64\.load16_s/ },    { type: 'TOKEN_i64_2E_load16_5F_u', regex: /^i64\.load16_u/ },    { type: 'TOKEN_i64_2E_load32_5F_s', regex: /^i64\.load32_s/ },    { type: 'TOKEN_i64_2E_load32_5F_u', regex: /^i64\.load32_u/ },    { type: 'TOKEN_i32_2E_store', regex: /^i32\.store/ },    { type: 'TOKEN_i64_2E_store', regex: /^i64\.store/ },    { type: 'TOKEN_f32_2E_store', regex: /^f32\.store/ },    { type: 'TOKEN_f64_2E_store', regex: /^f64\.store/ },    { type: 'TOKEN_i32_2E_store8', regex: /^i32\.store8/ },    { type: 'TOKEN_i32_2E_store16', regex: /^i32\.store16/ },    { type: 'TOKEN_i64_2E_store8', regex: /^i64\.store8/ },    { type: 'TOKEN_i64_2E_store16', regex: /^i64\.store16/ },    { type: 'TOKEN_i64_2E_store32', regex: /^i64\.store32/ },    { type: 'TOKEN_v128_2E_load', regex: /^v128\.load/ },    { type: 'TOKEN_v128_2E_store', regex: /^v128\.store/ },    { type: 'TOKEN_v128_2E_load8x8_5F_s', regex: /^v128\.load8x8_s/ },    { type: 'TOKEN_v128_2E_load8x8_5F_u', regex: /^v128\.load8x8_u/ },    { type: 'TOKEN_v128_2E_load16x4_5F_s', regex: /^v128\.load16x4_s/ },    { type: 'TOKEN_v128_2E_load16x4_5F_u', regex: /^v128\.load16x4_u/ },    { type: 'TOKEN_v128_2E_load32x2_5F_s', regex: /^v128\.load32x2_s/ },    { type: 'TOKEN_v128_2E_load32x2_5F_u', regex: /^v128\.load32x2_u/ },    { type: 'TOKEN_v128_2E_load8_5F_splat', regex: /^v128\.load8_splat/ },    { type: 'TOKEN_v128_2E_load16_5F_splat', regex: /^v128\.load16_splat/ },    { type: 'TOKEN_v128_2E_load32_5F_splat', regex: /^v128\.load32_splat/ },    { type: 'TOKEN_v128_2E_load64_5F_splat', regex: /^v128\.load64_splat/ },    { type: 'TOKEN_v128_2E_load32_5F_zero', regex: /^v128\.load32_zero/ },    { type: 'TOKEN_v128_2E_load64_5F_zero', regex: /^v128\.load64_zero/ },    { type: 'TOKEN_v128_2E_load8_5F_lane', regex: /^v128\.load8_lane/ },    { type: 'TOKEN_v128_2E_load16_5F_lane', regex: /^v128\.load16_lane/ },    { type: 'TOKEN_v128_2E_load32_5F_lane', regex: /^v128\.load32_lane/ },    { type: 'TOKEN_v128_2E_load64_5F_lane', regex: /^v128\.load64_lane/ },    { type: 'TOKEN_v128_2E_store8_5F_lane', regex: /^v128\.store8_lane/ },    { type: 'TOKEN_v128_2E_store16_5F_lane', regex: /^v128\.store16_lane/ },    { type: 'TOKEN_v128_2E_store32_5F_lane', regex: /^v128\.store32_lane/ },    { type: 'TOKEN_v128_2E_store64_5F_lane', regex: /^v128\.store64_lane/ },    { type: 'TOKEN_v128_2E_const', regex: /^v128\.const/ },    { type: 'TOKEN_i8x16_2E_shuffle', regex: /^i8x16\.shuffle/ },    { type: 'TOKEN_i8x16', regex: /^i8x16/ },    { type: 'TOKEN_i16x8', regex: /^i16x8/ },    { type: 'TOKEN_i32x4', regex: /^i32x4/ },    { type: 'TOKEN_i64x2', regex: /^i64x2/ },    { type: 'TOKEN_f32x4', regex: /^f32x4/ },    { type: 'TOKEN_f64x2', regex: /^f64x2/ },    { type: 'TOKEN_param', regex: /^param/ },    { type: 'TOKEN_result', regex: /^result/ },    { type: 'TOKEN_any', regex: /^any/ },    { type: 'TOKEN_eq', regex: /^eq/ },    { type: 'TOKEN_i31', regex: /^i31/ },    { type: 'TOKEN_none', regex: /^none/ },    { type: 'TOKEN_nofunc', regex: /^nofunc/ },    { type: 'TOKEN_exn', regex: /^exn/ },    { type: 'TOKEN_noexn', regex: /^noexn/ },    { type: 'TOKEN_extern', regex: /^extern/ },    { type: 'TOKEN_noextern', regex: /^noextern/ },    { type: 'TOKEN_funcref', regex: /^funcref/ },    { type: 'TOKEN_externref', regex: /^externref/ },    { type: 'TOKEN_exnref', regex: /^exnref/ },    { type: 'TOKEN_ref', regex: /^ref/ },    { type: 'TOKEN_null', regex: /^null/ },    { type: 'TOKEN_i32', regex: /^i32/ },    { type: 'TOKEN_i64', regex: /^i64/ },    { type: 'TOKEN_f32', regex: /^f32/ },    { type: 'TOKEN_f64', regex: /^f64/ },    { type: 'TOKEN_v128', regex: /^v128/ },    { type: 'TOKEN__5F_s', regex: /^_s/ },    { type: 'TOKEN__5F_u', regex: /^_u/ },    { type: 'TOKEN_offset_3D_', regex: /^offset=/ },    { type: 'TOKEN_align_3D_', regex: /^align=/ },    { type: 'skip', regex: /^(?:[\u0009\u000A\u000D\u0020]+|;;[^\n\r\u2028\u2029]*(?:\n|\r|\u2028|\u2029|$)|\(;[\s\S]*?;\))+/, skip: true },    { type: 'string', regex: /^"(?:(?:[\u0009]|[\u000a]|[\u000d]|[\u0020-\u0021]|[\u0023-\u005b]|[\u005d-\ud7ff]|[\ue000-\ufffd]|(?:[\ud800][\udc00-\udfff]|[\ud801-\udbfe][\udc00-\udfff]|[\udbff][\udc00-\udfff])|\\(?:[\u0000-\ud7ff]|[\ue000-\ufffd]|[\ud800][\udc00-\udfff]|[\ud801-\udbfe][\udc00-\udfff]|[\udbff][\udc00-\udfff])))*"/ },    { type: 'integer', regex: /^-(?:[0-9])+/ },    { type: 'nat', regex: /^(?:[0-9])+/ },    { type: 'float', regex: /^(?:(?:(?:\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*(?:\.(?:(?:[0-9])+(?:(?:_(?:[0-9])+))*)?)(?:(?:(?:e|E)(?:(?:\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*))?|(?:(?:\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*(?:(?:e|E)(?:(?:\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*)|(?:(?:\+|-))?0x(?:[0-9A-Fa-f])+(?:(?:_(?:[0-9A-Fa-f])+))*(?:(?:\.(?:(?:[0-9A-Fa-f])+(?:(?:_(?:[0-9A-Fa-f])+))*)?))?(?:(?:(?:p|P)(?:(?:\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*))?|(?:(?:\+|-))?inf|(?:(?:\+|-))?nan(?:(?::0x(?:[0-9A-Fa-f])+(?:(?:_(?:[0-9A-Fa-f])+))*))?)/ },    { type: 'sign', regex: /^(?:\+|-)/ },    { type: 'identifier', regex: /^\$[A-Za-z_](?:[A-Za-z0-9_])*/ },    { type: 'dottedName', regex: /^[A-Za-z_](?:[A-Za-z0-9_])*(?:(?:\.[A-Za-z_](?:[A-Za-z0-9_])*))+/ },    ];
+    const buckets = [];
+    for (let bi = 0; bi < 128; bi++) {
+      const emptyBucket = [];
+      buckets.push(emptyBucket);
+    }
+    for (let pi = 0; pi < this.tokenPatterns.length; pi++) {
+      const pat = this.tokenPatterns[pi];
+      const t = String(pat.type || '');
+      if (t === 'skip') {
+        buckets[32].push(pat); buckets[9].push(pat); buckets[10].push(pat); buckets[13].push(pat); buckets[59].push(pat); buckets[40].push(pat);
+      } else if (t === 'string') {
+        buckets[34].push(pat);
+      } else if (t === 'integer') {
+        buckets[45].push(pat);
+      } else if (t === 'nat') {
+        for (let c = 48; c <= 57; c++) buckets[c].push(pat);
+      } else if (t === 'float') {
+        for (let c = 48; c <= 57; c++) buckets[c].push(pat);
+        buckets[43].push(pat); buckets[45].push(pat); buckets[105].push(pat); buckets[110].push(pat);
+      } else if (t === 'sign') {
+        buckets[43].push(pat); buckets[45].push(pat);
+      } else if (t === 'identifier') {
+        buckets[36].push(pat);
+      } else if (t === 'dottedName') {
+        for (let c = 65; c <= 90; c++) buckets[c].push(pat);
+        for (let c = 97; c <= 122; c++) buckets[c].push(pat);
+        buckets[95].push(pat);
+      } else if (t === 'TOKEN__28_') {
+        buckets[40].push(pat);
+      } else if (t === 'TOKEN__29_') {
+        buckets[41].push(pat);
+      } else if (t === 'TOKEN__5F_s' || t === 'TOKEN__5F_u') {
+        buckets[95].push(pat);
+      } else if (t.startsWith('TOKEN_') && t.length > 6) {
+        const fc = t.charCodeAt(6) | 0;
+        if (fc >= 0 && fc < 128) buckets[fc].push(pat);
+      } else {
+        for (let c = 0; c < 128; c++) buckets[c].push(pat);
+      }
+    }
+    this.firstCharBuckets = buckets;
+    const kwMap = new Map();
+    for (let pi = 0; pi < this.tokenPatterns.length; pi++) {
+      const pat = this.tokenPatterns[pi];
+      const t = String(pat.type || '');
+      if (!t.startsWith('TOKEN_')) continue;
+      if (t === 'TOKEN__28_' || t === 'TOKEN__29_' || t === 'TOKEN__5F_s' || t === 'TOKEN__5F_u' || t === 'TOKEN_offset_3D_' || t === 'TOKEN_align_3D_') continue;
+      const kw = t.slice(6).replace(/_5F_/g, '_').replace(/_2E_/g, '.');
+      kwMap.set(kw, t);
+    }
+    this.keywordMap = kwMap;
   }
 
   isTemplateSpanPattern(pos, kind) {
@@ -71,7 +122,146 @@ class Lexer {
   }
   
   tokenize() {
-    while (this.position < this.input.length) {
+    const fullInput = String(this.input || '');
+    const fullLen = fullInput.length | 0;
+    if (fullLen <= 512) {
+      this._tokenizeChunk(fullInput, 0);
+      this.position = fullLen;
+      this.tokens.push({ type: 'EOF', value: '', start: fullLen, end: fullLen });
+      return this.tokens;
+    }
+    let lineStart = 0 | 0;
+    while (lineStart < fullLen) {
+      let nlPos = fullInput.indexOf('\n', lineStart) | 0;
+      let lineEnd = (nlPos >= 0 ? nlPos : fullLen) | 0;
+      let chunk = fullInput.slice(lineStart, lineEnd);
+      if (chunk.indexOf('(;') >= 0 && chunk.indexOf(';)') < 0) {
+        const closeBc = fullInput.indexOf(';)', lineStart) | 0;
+        if (closeBc >= 0) {
+          nlPos = fullInput.indexOf('\n', closeBc) | 0;
+          lineEnd = (nlPos >= 0 ? nlPos : fullLen) | 0;
+          chunk = fullInput.slice(lineStart, lineEnd);
+        }
+      }
+      this._tokenizeChunk(chunk, lineStart);
+      lineStart = (nlPos >= 0 ? (lineEnd + 1) : fullLen) | 0;
+    }
+    this.position = fullLen;
+    this.tokens.push({ type: 'EOF', value: '', start: fullLen, end: fullLen });
+    return this.tokens;
+  }
+
+  _tokenizeChunk(chunkInput, baseOffset) {
+    const origInput = this.input;
+    const input = String(chunkInput || '');
+    this.input = input;
+    this.position = 0;
+    const base = baseOffset | 0;
+    const len = input.length | 0;
+    let pos = 0 | 0;
+    while (pos < len) {
+      const pos0 = pos | 0;
+      const c0 = input.charCodeAt(pos0) | 0;
+      if (c0 === 32 || c0 === 9 || c0 === 10 || c0 === 13) {
+        let p = (pos0 + 1) | 0;
+        while (p < len) {
+          const cp = input.charCodeAt(p) | 0;
+          if (cp !== 32 && cp !== 9 && cp !== 10 && cp !== 13) break;
+          p = (p + 1) | 0;
+        }
+        pos = p;
+        continue;
+      }
+      if (c0 === 40 && (pos0 + 1 >= len || (input.charCodeAt(pos0 + 1) | 0) !== 59)) {
+        const tokOpen = { type: 'TOKEN__28_', value: '(', start: (base + pos0) | 0, end: (base + pos0 + 1) | 0 };
+        this.tokens.push(tokOpen);
+        pos = (pos0 + 1) | 0;
+        continue;
+      }
+      if (c0 === 41) {
+        const tokClose = { type: 'TOKEN__29_', value: ')', start: (base + pos0) | 0, end: (base + pos0 + 1) | 0 };
+        this.tokens.push(tokClose);
+        pos = (pos0 + 1) | 0;
+        continue;
+      }
+      if (c0 === 36 && pos0 + 1 < len) {
+        const c1 = input.charCodeAt(pos0 + 1) | 0;
+        if ((c1 >= 65 && c1 <= 90) || (c1 >= 97 && c1 <= 122) || c1 === 95) {
+          let p = (pos0 + 2) | 0;
+          while (p < len) {
+            const cp = input.charCodeAt(p) | 0;
+            if (!((cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122) || (cp >= 48 && cp <= 57) || cp === 95)) break;
+            p = (p + 1) | 0;
+          }
+          const tokIdent = { type: 'identifier', value: input.slice(pos0, p), start: (base + pos0) | 0, end: (base + p) | 0 };
+          this.tokens.push(tokIdent);
+          pos = p;
+          continue;
+        }
+      }
+      if (c0 === 59 && pos0 + 1 < len && (input.charCodeAt(pos0 + 1) | 0) === 59) {
+        let p = (pos0 + 2) | 0;
+        while (p < len) {
+          const cp = input.charCodeAt(p) | 0;
+          if (cp === 10 || cp === 13 || cp === 0x2028 || cp === 0x2029) { p = (p + 1) | 0; break; }
+          p = (p + 1) | 0;
+        }
+        pos = p;
+        continue;
+      }
+      if (c0 >= 48 && c0 <= 57) {
+        let p = (pos0 + 1) | 0;
+        while (p < len) {
+          const cp = input.charCodeAt(p) | 0;
+          if (cp < 48 || cp > 57) break;
+          p = (p + 1) | 0;
+        }
+        const nextC = p < len ? (input.charCodeAt(p) | 0) : 32;
+        if (nextC === 32 || nextC === 9 || nextC === 10 || nextC === 13 || nextC === 41 || nextC === 40 || nextC === 59) {
+          const tokNat = { type: 'nat', value: input.slice(pos0, p), start: (base + pos0) | 0, end: (base + p) | 0 };
+          this.tokens.push(tokNat);
+          pos = p;
+          continue;
+        }
+      }
+      if (c0 === 45 && pos0 + 1 < len) {
+        const c1 = input.charCodeAt(pos0 + 1) | 0;
+        if (c1 >= 48 && c1 <= 57) {
+          let p = (pos0 + 2) | 0;
+          while (p < len) {
+            const cp = input.charCodeAt(p) | 0;
+            if (cp < 48 || cp > 57) break;
+            p = (p + 1) | 0;
+          }
+          const nextC = p < len ? (input.charCodeAt(p) | 0) : 32;
+          if (nextC === 32 || nextC === 9 || nextC === 10 || nextC === 13 || nextC === 41 || nextC === 40 || nextC === 59) {
+            const tokInt = { type: 'integer', value: input.slice(pos0, p), start: (base + pos0) | 0, end: (base + p) | 0 };
+            this.tokens.push(tokInt);
+            pos = p;
+            continue;
+          }
+        }
+      }
+      if ((c0 >= 97 && c0 <= 122) || (c0 >= 65 && c0 <= 90)) {
+        let p = (pos0 + 1) | 0;
+        while (p < len) {
+          const cp = input.charCodeAt(p) | 0;
+          if (!((cp >= 97 && cp <= 122) || (cp >= 65 && cp <= 90) || (cp >= 48 && cp <= 57) || cp === 95 || cp === 46)) break;
+          p = (p + 1) | 0;
+        }
+        const nextC = p < len ? (input.charCodeAt(p) | 0) : 32;
+        if (nextC === 32 || nextC === 9 || nextC === 10 || nextC === 13 || nextC === 41 || nextC === 40 || nextC === 59) {
+          const word = input.slice(pos0, p);
+          const kwType = this.keywordMap ? this.keywordMap.get(word) : null;
+          if (kwType) {
+            const tokKw = { type: kwType, value: word, start: (base + pos0) | 0, end: (base + p) | 0 };
+            this.tokens.push(tokKw);
+            pos = p;
+            continue;
+          }
+        }
+      }
+      this.position = pos;
       let bestPattern = null;
       let bestMatch = null;
       const candidates = [];
@@ -116,13 +306,19 @@ class Lexer {
         type === 'Name' || type === 'NameChar' || type === 'NameStartChar'
       );
 
+      const firstCode = input.charCodeAt(this.position) | 0;
+      const buckets = this.firstCharBuckets;
+      const patternsToTry = (firstCode >= 0 && firstCode < 128 && buckets)
+        ? buckets[firstCode]
+        : this.tokenPatterns;
+
       while (true) {
         let remainingInput = this.input.substring(this.position, this.position + windowSize);
         bestPattern = null;
         bestMatch = null;
         candidates.length = 0;
 
-        for (const pattern of this.tokenPatterns) {
+        for (const pattern of patternsToTry) {
           // Template spans are synthesized only when a closing brace ends the
           // active interpolation. Their raw patterns must not consume ordinary
           // braces from nested expressions.
@@ -241,8 +437,8 @@ class Lexer {
         const matchedToken = {
           type: bestPattern.type,
           value: bestMatch[0],
-          start: this.position,
-          end: this.position + bestMatch[0].length
+          start: (base + this.position) | 0,
+          end: (base + this.position + bestMatch[0].length) | 0
         };
         this.tokens.push(matchedToken);
 
@@ -262,17 +458,9 @@ class Lexer {
       }
 
       this.position += bestMatch[0].length;
+      pos = this.position | 0;
     }
-    
-    // Add EOF token
-    this.tokens.push({
-      type: 'EOF',
-      value: '',
-      start: this.position,
-      end: this.position
-    });
-    
-    return this.tokens;
+    this.input = origInput;
   }
 }
 

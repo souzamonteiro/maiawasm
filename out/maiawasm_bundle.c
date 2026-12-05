@@ -62,12 +62,6 @@ void __exc_clear(void) { __maia_exc_active_flag = 0; __maia_exc_type_val = 0; __
 int __exc_matches(int thrown_type, int catch_type) { return (catch_type == 0 || thrown_type == catch_type) ? 1 : 0; }
                                                 
 
-                                                                                     
-
-
-
-
-
 
 
 typedef struct MaiaJsRegex MaiaJsRegex;
@@ -97,12 +91,6 @@ char *maia_js_regex_replace_utf8(const struct MaiaJsRegex *re, const char *input
                                  const char *replacement);
 
 
-
-
-
-
-
-                                                                                     
 
 
 static void *mjr_memcpy_impl(void *dst, const void *src, unsigned int n)
@@ -1666,10 +1654,23 @@ extern int __out__push(void* p1);
 extern const char* __String(void* p1);
 extern int __s__slice(void* p1, double p2);
 extern int __s__charCodeAt(double p1);
+extern int __buckets__push(void* p1);
+extern int __t__startsWith(const char* p1);
+extern int __t__charCodeAt(int p1);
+extern int __t__slice(int p1);
+extern int __kwMap__set(const char* p1, const char* p2);
 extern const char* __String__fromCharCode(double p1, double p2);
 extern double __Math__min(double p1, void* p2);
 extern int __this__templateBraceDepthStack__push(int p1);
 extern void* __this__templateBraceDepthStack__pop(void);
+extern int __this___tokenizeChunk(const char* p1, void* p2);
+extern int __this__tokens__push(void* p1);
+extern int __fullInput__indexOf(const char* p1, const char* p2, double p3);
+extern int __fullInput__slice(double p1, double p2);
+extern int __chunk__indexOf(const char* p1, const char* p2);
+extern int __input__charCodeAt(void* p1);
+extern int __input__slice(double p1, double p2);
+extern int __this__keywordMap__get(const char* p1);
 extern int __this__input__indexOf(const char* p1, void* p2);
 extern int __this__input__substring(void* p1, void* p2);
 extern int __remainingInput__match(void* p1);
@@ -1681,7 +1682,6 @@ extern void __isGenericNameType(void* p1);
 extern void* __candidates__filter(void* p1, void* p2);
 extern int __preferredTypes__has(void* p1);
 extern void __test(void* p1);
-extern int __this__tokens__push(void* p1);
 extern int __this__incrementTemplateBraceDepth(void);
 extern int __this__decrementTemplateBraceDepth(void);
 extern int __this__enterTemplateSpan(void);
@@ -2002,7 +2002,6 @@ extern int __parts__push(void* p1, void* p2);
 extern int __resultVts__push(void* p1);
 extern void* __vts__map(void* p1, void* p2);
 extern int __memParts__splice(int p1, int p2, void* p3);
-extern int __t__startsWith(const char* p1);
 extern int __terms__join(const char* p1);
 extern int __localCtx__localMap__has(void* p1);
 extern int __localCtx__localMap__get(void* p1);
@@ -2022,8 +2021,9 @@ extern int __sub__slice(int p1, double p2);
 extern int __i32Parts__join(const char* p1);
 extern int __i64Parts__push(const char* p1);
 extern int __i64Parts__join(const char* p1);
-extern int __source__startsWith(const char* p1, double p2);
-extern int __source__slice(double p1, double p2);
+extern int __src__indexOf(const char* p1, const char* p2, double p3);
+extern int __src__slice(double p1, double p2);
+extern int __src__charCodeAt(double p1);
 extern int __parts__join(const char* p1);
 extern void __skipWsAndComments(void* p1, double p2);
 extern int __funcWat__slice(void* p1, double p2);
@@ -2036,10 +2036,10 @@ extern int __splitParser__parse(void);
 extern int __fullParser__parse(void);
 extern int __sections__push(void* p1);
 extern int __assembler__assemble(const char* p1);
+extern void __new__Map(void);
 extern void __new__Set(void);
 extern const char* __new__Error(const char* p1);
 extern void __new__Lexer(void);
-extern void __new__Map(void);
 extern void __new__Parser(void);
 extern void __new__Uint8Array(void);
 extern void __new__WATParser(void);
@@ -2349,7 +2349,9 @@ struct __maia_collection {
 
 struct Lexer {
   int charClassDepth;
+  int firstCharBuckets;
   int input;
+  int keywordMap;
   int position;
   int templateBraceDepthStack;
   int templateDepth;
@@ -2658,6 +2660,7 @@ int Lexer_meth_currentTemplateBraceDepth__pv(Lexer* self);
 int Lexer_meth_incrementTemplateBraceDepth__pv(Lexer* self);
 int Lexer_meth_decrementTemplateBraceDepth__pv(Lexer* self);
 int Lexer_meth_tokenize__pv(Lexer* self);
+int Lexer_meth_priv_tokenizeChunk__pvii(Lexer* self, int chunkInput, int baseOffset);
 void Parser_ctor_init__pvii(Parser* self, int input, int eventHandler);
 void Parser_ctor_init_pvii__pvii(Parser* self, int input, int eventHandler);
 int Parser_meth_peek__pvi(Parser* self, int offset);
@@ -3152,7 +3155,7 @@ int resolveLabelIdx__pvpv(char* node, void* localCtx);
 void* getIdMap__ii(int indexType, int ctx);
 char* isMemLoadStore__i(int op);
 void* emitNonBlock__pvpvpv(void* node, void* ctx, void* localCtx);
-void* normalizeBulkTableShorthands__d(double sourceWat);
+void* normalizeBulkTableShorthands__pv(char* sourceWat);
 char* normalizeSignedConstImmediates__pv(void* sourceWat);
 char* normalizeWatCode__i(int source);
 void* splitModuleFunctionsForStreaming__pv(char* wat);
@@ -25284,2025 +25287,992 @@ void Lexer_ctor_init__pvi(Lexer* self, int input) {
   self->input = input;
   self->position = 0;
   self->tokens = maia_arr_literal0();
-  if (__exc_active()) {
-    return;
-  }
+  if (__exc_active()) return;
   self->charClassDepth = 0;
   self->templateDepth = 0;
   self->templateBraceDepthStack = maia_arr_literal0();
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp75 = maia_arr_builder_begin();
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp18 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN__28_"), (char*)"regex", (long)(__maiaregex__new("^\\(", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp76 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp75, (long)(__maia_arr_value_tmp18));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp19 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_module"), (char*)"regex", (long)(__maiaregex__new("^module", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp77 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp76, (long)(__maia_arr_value_tmp19));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp20 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN__29_"), (char*)"regex", (long)(__maiaregex__new("^\\)", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp78 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp77, (long)(__maia_arr_value_tmp20));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp21 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_type"), (char*)"regex", (long)(__maiaregex__new("^type", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp79 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp78, (long)(__maia_arr_value_tmp21));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp22 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_rec"), (char*)"regex", (long)(__maiaregex__new("^rec", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp80 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp79, (long)(__maia_arr_value_tmp22));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp23 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_sub"), (char*)"regex", (long)(__maiaregex__new("^sub", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp81 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp80, (long)(__maia_arr_value_tmp23));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp24 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_final"), (char*)"regex", (long)(__maiaregex__new("^final", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp82 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp81, (long)(__maia_arr_value_tmp24));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp25 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_func"), (char*)"regex", (long)(__maiaregex__new("^func", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp83 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp82, (long)(__maia_arr_value_tmp25));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp26 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct"), (char*)"regex", (long)(__maiaregex__new("^struct", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp84 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp83, (long)(__maia_arr_value_tmp26));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp27 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array"), (char*)"regex", (long)(__maiaregex__new("^array", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp85 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp84, (long)(__maia_arr_value_tmp27));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp28 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_field"), (char*)"regex", (long)(__maiaregex__new("^field", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp86 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp85, (long)(__maia_arr_value_tmp28));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp29 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_mut"), (char*)"regex", (long)(__maiaregex__new("^mut", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp87 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp86, (long)(__maia_arr_value_tmp29));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp30 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i8"), (char*)"regex", (long)(__maiaregex__new("^i8", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp88 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp87, (long)(__maia_arr_value_tmp30));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp31 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i16"), (char*)"regex", (long)(__maiaregex__new("^i16", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp89 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp88, (long)(__maia_arr_value_tmp31));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp32 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_tag"), (char*)"regex", (long)(__maiaregex__new("^tag", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp90 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp89, (long)(__maia_arr_value_tmp32));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp33 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_global"), (char*)"regex", (long)(__maiaregex__new("^global", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp91 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp90, (long)(__maia_arr_value_tmp33));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp34 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_memory"), (char*)"regex", (long)(__maiaregex__new("^memory", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp92 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp91, (long)(__maia_arr_value_tmp34));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp35 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table"), (char*)"regex", (long)(__maiaregex__new("^table", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp93 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp92, (long)(__maia_arr_value_tmp35));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp36 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_local"), (char*)"regex", (long)(__maiaregex__new("^local", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp94 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp93, (long)(__maia_arr_value_tmp36));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp37 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_export"), (char*)"regex", (long)(__maiaregex__new("^export", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp95 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp94, (long)(__maia_arr_value_tmp37));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp38 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_import"), (char*)"regex", (long)(__maiaregex__new("^import", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp96 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp95, (long)(__maia_arr_value_tmp38));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp39 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_start"), (char*)"regex", (long)(__maiaregex__new("^start", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp97 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp96, (long)(__maia_arr_value_tmp39));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp40 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_data"), (char*)"regex", (long)(__maiaregex__new("^data", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp98 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp97, (long)(__maia_arr_value_tmp40));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp41 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_elem"), (char*)"regex", (long)(__maiaregex__new("^elem", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp99 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp98, (long)(__maia_arr_value_tmp41));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp42 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_declare"), (char*)"regex", (long)(__maiaregex__new("^declare", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp100 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp99, (long)(__maia_arr_value_tmp42));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp43 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_item"), (char*)"regex", (long)(__maiaregex__new("^item", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp101 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp100, (long)(__maia_arr_value_tmp43));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp44 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_offset"), (char*)"regex", (long)(__maiaregex__new("^offset", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp102 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp101, (long)(__maia_arr_value_tmp44));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp45 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_block"), (char*)"regex", (long)(__maiaregex__new("^block", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp103 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp102, (long)(__maia_arr_value_tmp45));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp46 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_loop"), (char*)"regex", (long)(__maiaregex__new("^loop", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp104 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp103, (long)(__maia_arr_value_tmp46));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp47 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_if"), (char*)"regex", (long)(__maiaregex__new("^if", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp105 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp104, (long)(__maia_arr_value_tmp47));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp48 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_then"), (char*)"regex", (long)(__maiaregex__new("^then", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp106 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp105, (long)(__maia_arr_value_tmp48));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp49 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_else"), (char*)"regex", (long)(__maiaregex__new("^else", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp107 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp106, (long)(__maia_arr_value_tmp49));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp50 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_try"), (char*)"regex", (long)(__maiaregex__new("^try", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp108 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp107, (long)(__maia_arr_value_tmp50));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp51 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_try_5F_table"), (char*)"regex", (long)(__maiaregex__new("^try_table", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp109 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp108, (long)(__maia_arr_value_tmp51));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp52 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_catch"), (char*)"regex", (long)(__maiaregex__new("^catch", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp110 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp109, (long)(__maia_arr_value_tmp52));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp53 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_catch_5F_ref"), (char*)"regex", (long)(__maiaregex__new("^catch_ref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp111 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp110, (long)(__maia_arr_value_tmp53));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp54 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_catch_5F_all"), (char*)"regex", (long)(__maiaregex__new("^catch_all", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp112 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp111, (long)(__maia_arr_value_tmp54));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp55 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_catch_5F_all_5F_ref"), (char*)"regex", (long)(__maiaregex__new("^catch_all_ref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp113 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp112, (long)(__maia_arr_value_tmp55));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp56 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_end"), (char*)"regex", (long)(__maiaregex__new("^end", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp114 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp113, (long)(__maia_arr_value_tmp56));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp57 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_nop"), (char*)"regex", (long)(__maiaregex__new("^nop", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp115 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp114, (long)(__maia_arr_value_tmp57));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp58 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_unreachable"), (char*)"regex", (long)(__maiaregex__new("^unreachable", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp116 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp115, (long)(__maia_arr_value_tmp58));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp59 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_drop"), (char*)"regex", (long)(__maiaregex__new("^drop", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp117 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp116, (long)(__maia_arr_value_tmp59));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp60 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_return"), (char*)"regex", (long)(__maiaregex__new("^return", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp118 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp117, (long)(__maia_arr_value_tmp60));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp61 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_throw_5F_ref"), (char*)"regex", (long)(__maiaregex__new("^throw_ref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp119 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp118, (long)(__maia_arr_value_tmp61));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp62 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_select"), (char*)"regex", (long)(__maiaregex__new("^select", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp120 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp119, (long)(__maia_arr_value_tmp62));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp63 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_local_2E_get"), (char*)"regex", (long)(__maiaregex__new("^local\\.get", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp121 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp120, (long)(__maia_arr_value_tmp63));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp64 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_local_2E_set"), (char*)"regex", (long)(__maiaregex__new("^local\\.set", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp122 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp121, (long)(__maia_arr_value_tmp64));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp65 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_local_2E_tee"), (char*)"regex", (long)(__maiaregex__new("^local\\.tee", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp123 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp122, (long)(__maia_arr_value_tmp65));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp66 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_global_2E_get"), (char*)"regex", (long)(__maiaregex__new("^global\\.get", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp124 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp123, (long)(__maia_arr_value_tmp66));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp67 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_global_2E_set"), (char*)"regex", (long)(__maiaregex__new("^global\\.set", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp125 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp124, (long)(__maia_arr_value_tmp67));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp68 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_get"), (char*)"regex", (long)(__maiaregex__new("^table\\.get", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp126 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp125, (long)(__maia_arr_value_tmp68));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp69 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_set"), (char*)"regex", (long)(__maiaregex__new("^table\\.set", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp127 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp126, (long)(__maia_arr_value_tmp69));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp70 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_size"), (char*)"regex", (long)(__maiaregex__new("^table\\.size", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp128 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp127, (long)(__maia_arr_value_tmp70));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp71 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_grow"), (char*)"regex", (long)(__maiaregex__new("^table\\.grow", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp129 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp128, (long)(__maia_arr_value_tmp71));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp72 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_fill"), (char*)"regex", (long)(__maiaregex__new("^table\\.fill", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp130 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp129, (long)(__maia_arr_value_tmp72));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp73 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_copy"), (char*)"regex", (long)(__maiaregex__new("^table\\.copy", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp131 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp130, (long)(__maia_arr_value_tmp73));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp74 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_table_2E_init"), (char*)"regex", (long)(__maiaregex__new("^table\\.init", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp132 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp131, (long)(__maia_arr_value_tmp74));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp75 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_elem_2E_drop"), (char*)"regex", (long)(__maiaregex__new("^elem\\.drop", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp133 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp132, (long)(__maia_arr_value_tmp75));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp76 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_memory_2E_size"), (char*)"regex", (long)(__maiaregex__new("^memory\\.size", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp134 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp133, (long)(__maia_arr_value_tmp76));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp77 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_memory_2E_grow"), (char*)"regex", (long)(__maiaregex__new("^memory\\.grow", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp135 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp134, (long)(__maia_arr_value_tmp77));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp78 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_memory_2E_fill"), (char*)"regex", (long)(__maiaregex__new("^memory\\.fill", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp136 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp135, (long)(__maia_arr_value_tmp78));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp79 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_memory_2E_copy"), (char*)"regex", (long)(__maiaregex__new("^memory\\.copy", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp137 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp136, (long)(__maia_arr_value_tmp79));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp80 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_memory_2E_init"), (char*)"regex", (long)(__maiaregex__new("^memory\\.init", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp138 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp137, (long)(__maia_arr_value_tmp80));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp81 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_data_2E_drop"), (char*)"regex", (long)(__maiaregex__new("^data\\.drop", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp139 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp138, (long)(__maia_arr_value_tmp81));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp82 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_null"), (char*)"regex", (long)(__maiaregex__new("^ref\\.null", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp140 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp139, (long)(__maia_arr_value_tmp82));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp83 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_func"), (char*)"regex", (long)(__maiaregex__new("^ref\\.func", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp141 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp140, (long)(__maia_arr_value_tmp83));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp84 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_is_5F_null"), (char*)"regex", (long)(__maiaregex__new("^ref\\.is_null", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp142 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp141, (long)(__maia_arr_value_tmp84));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp85 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_as_5F_non_5F_null"), (char*)"regex", (long)(__maiaregex__new("^ref\\.as_non_null", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp143 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp142, (long)(__maia_arr_value_tmp85));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp86 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_eq"), (char*)"regex", (long)(__maiaregex__new("^ref\\.eq", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp144 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp143, (long)(__maia_arr_value_tmp86));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp87 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_test"), (char*)"regex", (long)(__maiaregex__new("^ref\\.test", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp145 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp144, (long)(__maia_arr_value_tmp87));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp88 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_cast"), (char*)"regex", (long)(__maiaregex__new("^ref\\.cast", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp146 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp145, (long)(__maia_arr_value_tmp88));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp89 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct_2E_new"), (char*)"regex", (long)(__maiaregex__new("^struct\\.new", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp147 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp146, (long)(__maia_arr_value_tmp89));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp90 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct_2E_new_5F_default"), (char*)"regex", (long)(__maiaregex__new("^struct\\.new_default", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp148 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp147, (long)(__maia_arr_value_tmp90));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp91 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct_2E_get"), (char*)"regex", (long)(__maiaregex__new("^struct\\.get", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp149 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp148, (long)(__maia_arr_value_tmp91));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp92 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct_2E_get_5F_s"), (char*)"regex", (long)(__maiaregex__new("^struct\\.get_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp150 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp149, (long)(__maia_arr_value_tmp92));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp93 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct_2E_get_5F_u"), (char*)"regex", (long)(__maiaregex__new("^struct\\.get_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp151 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp150, (long)(__maia_arr_value_tmp93));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp94 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_struct_2E_set"), (char*)"regex", (long)(__maiaregex__new("^struct\\.set", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp152 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp151, (long)(__maia_arr_value_tmp94));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp95 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_new"), (char*)"regex", (long)(__maiaregex__new("^array\\.new", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp153 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp152, (long)(__maia_arr_value_tmp95));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp96 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_new_5F_default"), (char*)"regex", (long)(__maiaregex__new("^array\\.new_default", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp154 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp153, (long)(__maia_arr_value_tmp96));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp97 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_new_5F_fixed"), (char*)"regex", (long)(__maiaregex__new("^array\\.new_fixed", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp155 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp154, (long)(__maia_arr_value_tmp97));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp98 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_new_5F_data"), (char*)"regex", (long)(__maiaregex__new("^array\\.new_data", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp156 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp155, (long)(__maia_arr_value_tmp98));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp99 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_new_5F_elem"), (char*)"regex", (long)(__maiaregex__new("^array\\.new_elem", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp157 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp156, (long)(__maia_arr_value_tmp99));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp100 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_get"), (char*)"regex", (long)(__maiaregex__new("^array\\.get", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp158 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp157, (long)(__maia_arr_value_tmp100));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp101 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_get_5F_s"), (char*)"regex", (long)(__maiaregex__new("^array\\.get_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp159 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp158, (long)(__maia_arr_value_tmp101));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp102 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_get_5F_u"), (char*)"regex", (long)(__maiaregex__new("^array\\.get_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp160 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp159, (long)(__maia_arr_value_tmp102));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp103 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_set"), (char*)"regex", (long)(__maiaregex__new("^array\\.set", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp161 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp160, (long)(__maia_arr_value_tmp103));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp104 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_len"), (char*)"regex", (long)(__maiaregex__new("^array\\.len", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp162 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp161, (long)(__maia_arr_value_tmp104));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp105 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_fill"), (char*)"regex", (long)(__maiaregex__new("^array\\.fill", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp163 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp162, (long)(__maia_arr_value_tmp105));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp106 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_copy"), (char*)"regex", (long)(__maiaregex__new("^array\\.copy", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp164 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp163, (long)(__maia_arr_value_tmp106));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp107 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_init_5F_data"), (char*)"regex", (long)(__maiaregex__new("^array\\.init_data", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp165 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp164, (long)(__maia_arr_value_tmp107));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp108 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_array_2E_init_5F_elem"), (char*)"regex", (long)(__maiaregex__new("^array\\.init_elem", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp166 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp165, (long)(__maia_arr_value_tmp108));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp109 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref_2E_i31"), (char*)"regex", (long)(__maiaregex__new("^ref\\.i31", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp167 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp166, (long)(__maia_arr_value_tmp109));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp110 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i31_2E_get_5F_s"), (char*)"regex", (long)(__maiaregex__new("^i31\\.get_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp168 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp167, (long)(__maia_arr_value_tmp110));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp111 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i31_2E_get_5F_u"), (char*)"regex", (long)(__maiaregex__new("^i31\\.get_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp169 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp168, (long)(__maia_arr_value_tmp111));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp112 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_any_2E_convert_5F_extern"), (char*)"regex", (long)(__maiaregex__new("^any\\.convert_extern", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp170 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp169, (long)(__maia_arr_value_tmp112));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp113 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_extern_2E_convert_5F_any"), (char*)"regex", (long)(__maiaregex__new("^extern\\.convert_any", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp171 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp170, (long)(__maia_arr_value_tmp113));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp114 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_call"), (char*)"regex", (long)(__maiaregex__new("^call", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp172 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp171, (long)(__maia_arr_value_tmp114));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp115 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_call_5F_ref"), (char*)"regex", (long)(__maiaregex__new("^call_ref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp173 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp172, (long)(__maia_arr_value_tmp115));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp116 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_call_5F_indirect"), (char*)"regex", (long)(__maiaregex__new("^call_indirect", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp174 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp173, (long)(__maia_arr_value_tmp116));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp117 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_return_5F_call"), (char*)"regex", (long)(__maiaregex__new("^return_call", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp175 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp174, (long)(__maia_arr_value_tmp117));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp118 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_return_5F_call_5F_ref"), (char*)"regex", (long)(__maiaregex__new("^return_call_ref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp176 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp175, (long)(__maia_arr_value_tmp118));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp119 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_return_5F_call_5F_indirect"), (char*)"regex", (long)(__maiaregex__new("^return_call_indirect", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp177 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp176, (long)(__maia_arr_value_tmp119));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp120 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br"), (char*)"regex", (long)(__maiaregex__new("^br", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp178 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp177, (long)(__maia_arr_value_tmp120));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp121 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br_5F_if"), (char*)"regex", (long)(__maiaregex__new("^br_if", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp179 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp178, (long)(__maia_arr_value_tmp121));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp122 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br_5F_table"), (char*)"regex", (long)(__maiaregex__new("^br_table", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp180 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp179, (long)(__maia_arr_value_tmp122));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp123 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br_5F_on_5F_null"), (char*)"regex", (long)(__maiaregex__new("^br_on_null", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp181 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp180, (long)(__maia_arr_value_tmp123));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp124 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br_5F_on_5F_non_5F_null"), (char*)"regex", (long)(__maiaregex__new("^br_on_non_null", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp182 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp181, (long)(__maia_arr_value_tmp124));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp125 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br_5F_on_5F_cast"), (char*)"regex", (long)(__maiaregex__new("^br_on_cast", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp183 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp182, (long)(__maia_arr_value_tmp125));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp126 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_br_5F_on_5F_cast_5F_fail"), (char*)"regex", (long)(__maiaregex__new("^br_on_cast_fail", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp184 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp183, (long)(__maia_arr_value_tmp126));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp127 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_throw"), (char*)"regex", (long)(__maiaregex__new("^throw", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp185 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp184, (long)(__maia_arr_value_tmp127));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp128 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_rethrow"), (char*)"regex", (long)(__maiaregex__new("^rethrow", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp186 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp185, (long)(__maia_arr_value_tmp128));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp129 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f32_2E_const"), (char*)"regex", (long)(__maiaregex__new("^f32\\.const", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp187 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp186, (long)(__maia_arr_value_tmp129));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp130 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f64_2E_const"), (char*)"regex", (long)(__maiaregex__new("^f64\\.const", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp188 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp187, (long)(__maia_arr_value_tmp130));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp131 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_load"), (char*)"regex", (long)(__maiaregex__new("^i32\\.load", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp189 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp188, (long)(__maia_arr_value_tmp131));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp132 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp190 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp189, (long)(__maia_arr_value_tmp132));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp133 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f32_2E_load"), (char*)"regex", (long)(__maiaregex__new("^f32\\.load", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp191 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp190, (long)(__maia_arr_value_tmp133));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp134 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f64_2E_load"), (char*)"regex", (long)(__maiaregex__new("^f64\\.load", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp192 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp191, (long)(__maia_arr_value_tmp134));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp135 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_load8_5F_s"), (char*)"regex", (long)(__maiaregex__new("^i32\\.load8_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp193 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp192, (long)(__maia_arr_value_tmp135));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp136 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_load8_5F_u"), (char*)"regex", (long)(__maiaregex__new("^i32\\.load8_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp194 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp193, (long)(__maia_arr_value_tmp136));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp137 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_load16_5F_s"), (char*)"regex", (long)(__maiaregex__new("^i32\\.load16_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp195 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp194, (long)(__maia_arr_value_tmp137));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp138 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_load16_5F_u"), (char*)"regex", (long)(__maiaregex__new("^i32\\.load16_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp196 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp195, (long)(__maia_arr_value_tmp138));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp139 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load8_5F_s"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load8_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp197 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp196, (long)(__maia_arr_value_tmp139));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp140 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load8_5F_u"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load8_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp198 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp197, (long)(__maia_arr_value_tmp140));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp141 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load16_5F_s"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load16_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp199 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp198, (long)(__maia_arr_value_tmp141));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp142 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load16_5F_u"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load16_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp200 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp199, (long)(__maia_arr_value_tmp142));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp143 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load32_5F_s"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load32_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp201 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp200, (long)(__maia_arr_value_tmp143));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp144 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_load32_5F_u"), (char*)"regex", (long)(__maiaregex__new("^i64\\.load32_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp202 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp201, (long)(__maia_arr_value_tmp144));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp145 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_store"), (char*)"regex", (long)(__maiaregex__new("^i32\\.store", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp203 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp202, (long)(__maia_arr_value_tmp145));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp146 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_store"), (char*)"regex", (long)(__maiaregex__new("^i64\\.store", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp204 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp203, (long)(__maia_arr_value_tmp146));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp147 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f32_2E_store"), (char*)"regex", (long)(__maiaregex__new("^f32\\.store", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp205 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp204, (long)(__maia_arr_value_tmp147));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp148 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f64_2E_store"), (char*)"regex", (long)(__maiaregex__new("^f64\\.store", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp206 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp205, (long)(__maia_arr_value_tmp148));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp149 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_store8"), (char*)"regex", (long)(__maiaregex__new("^i32\\.store8", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp207 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp206, (long)(__maia_arr_value_tmp149));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp150 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32_2E_store16"), (char*)"regex", (long)(__maiaregex__new("^i32\\.store16", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp208 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp207, (long)(__maia_arr_value_tmp150));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp151 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_store8"), (char*)"regex", (long)(__maiaregex__new("^i64\\.store8", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp209 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp208, (long)(__maia_arr_value_tmp151));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp152 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_store16"), (char*)"regex", (long)(__maiaregex__new("^i64\\.store16", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp210 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp209, (long)(__maia_arr_value_tmp152));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp153 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64_2E_store32"), (char*)"regex", (long)(__maiaregex__new("^i64\\.store32", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp211 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp210, (long)(__maia_arr_value_tmp153));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp154 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp212 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp211, (long)(__maia_arr_value_tmp154));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp155 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_store"), (char*)"regex", (long)(__maiaregex__new("^v128\\.store", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp213 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp212, (long)(__maia_arr_value_tmp155));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp156 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load8x8_5F_s"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load8x8_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp214 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp213, (long)(__maia_arr_value_tmp156));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp157 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load8x8_5F_u"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load8x8_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp215 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp214, (long)(__maia_arr_value_tmp157));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp158 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load16x4_5F_s"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load16x4_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp216 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp215, (long)(__maia_arr_value_tmp158));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp159 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load16x4_5F_u"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load16x4_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp217 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp216, (long)(__maia_arr_value_tmp159));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp160 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load32x2_5F_s"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load32x2_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp218 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp217, (long)(__maia_arr_value_tmp160));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp161 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load32x2_5F_u"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load32x2_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp219 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp218, (long)(__maia_arr_value_tmp161));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp162 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load8_5F_splat"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load8_splat", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp220 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp219, (long)(__maia_arr_value_tmp162));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp163 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load16_5F_splat"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load16_splat", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp221 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp220, (long)(__maia_arr_value_tmp163));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp164 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load32_5F_splat"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load32_splat", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp222 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp221, (long)(__maia_arr_value_tmp164));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp165 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load64_5F_splat"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load64_splat", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp223 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp222, (long)(__maia_arr_value_tmp165));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp166 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load32_5F_zero"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load32_zero", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp224 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp223, (long)(__maia_arr_value_tmp166));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp167 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load64_5F_zero"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load64_zero", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp225 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp224, (long)(__maia_arr_value_tmp167));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp168 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load8_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load8_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp226 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp225, (long)(__maia_arr_value_tmp168));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp169 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load16_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load16_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp227 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp226, (long)(__maia_arr_value_tmp169));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp170 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load32_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load32_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp228 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp227, (long)(__maia_arr_value_tmp170));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp171 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_load64_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.load64_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp229 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp228, (long)(__maia_arr_value_tmp171));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp172 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_store8_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.store8_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp230 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp229, (long)(__maia_arr_value_tmp172));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp173 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_store16_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.store16_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp231 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp230, (long)(__maia_arr_value_tmp173));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp174 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_store32_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.store32_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp232 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp231, (long)(__maia_arr_value_tmp174));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp175 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_store64_5F_lane"), (char*)"regex", (long)(__maiaregex__new("^v128\\.store64_lane", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp233 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp232, (long)(__maia_arr_value_tmp175));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp176 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128_2E_const"), (char*)"regex", (long)(__maiaregex__new("^v128\\.const", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp234 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp233, (long)(__maia_arr_value_tmp176));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp177 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i8x16_2E_shuffle"), (char*)"regex", (long)(__maiaregex__new("^i8x16\\.shuffle", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp235 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp234, (long)(__maia_arr_value_tmp177));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp178 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i8x16"), (char*)"regex", (long)(__maiaregex__new("^i8x16", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp236 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp235, (long)(__maia_arr_value_tmp178));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp179 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i16x8"), (char*)"regex", (long)(__maiaregex__new("^i16x8", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp237 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp236, (long)(__maia_arr_value_tmp179));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp180 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32x4"), (char*)"regex", (long)(__maiaregex__new("^i32x4", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp238 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp237, (long)(__maia_arr_value_tmp180));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp181 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64x2"), (char*)"regex", (long)(__maiaregex__new("^i64x2", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp239 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp238, (long)(__maia_arr_value_tmp181));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp182 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f32x4"), (char*)"regex", (long)(__maiaregex__new("^f32x4", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp240 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp239, (long)(__maia_arr_value_tmp182));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp183 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f64x2"), (char*)"regex", (long)(__maiaregex__new("^f64x2", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp241 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp240, (long)(__maia_arr_value_tmp183));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp184 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_param"), (char*)"regex", (long)(__maiaregex__new("^param", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp242 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp241, (long)(__maia_arr_value_tmp184));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp185 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_result"), (char*)"regex", (long)(__maiaregex__new("^result", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp243 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp242, (long)(__maia_arr_value_tmp185));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp186 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_any"), (char*)"regex", (long)(__maiaregex__new("^any", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp244 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp243, (long)(__maia_arr_value_tmp186));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp187 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_eq"), (char*)"regex", (long)(__maiaregex__new("^eq", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp245 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp244, (long)(__maia_arr_value_tmp187));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp188 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i31"), (char*)"regex", (long)(__maiaregex__new("^i31", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp246 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp245, (long)(__maia_arr_value_tmp188));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp189 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_none"), (char*)"regex", (long)(__maiaregex__new("^none", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp247 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp246, (long)(__maia_arr_value_tmp189));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp190 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_nofunc"), (char*)"regex", (long)(__maiaregex__new("^nofunc", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp248 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp247, (long)(__maia_arr_value_tmp190));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp191 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_exn"), (char*)"regex", (long)(__maiaregex__new("^exn", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp249 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp248, (long)(__maia_arr_value_tmp191));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp192 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_noexn"), (char*)"regex", (long)(__maiaregex__new("^noexn", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp250 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp249, (long)(__maia_arr_value_tmp192));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp193 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_extern"), (char*)"regex", (long)(__maiaregex__new("^extern", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp251 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp250, (long)(__maia_arr_value_tmp193));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp194 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_noextern"), (char*)"regex", (long)(__maiaregex__new("^noextern", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp252 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp251, (long)(__maia_arr_value_tmp194));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp195 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_funcref"), (char*)"regex", (long)(__maiaregex__new("^funcref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp253 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp252, (long)(__maia_arr_value_tmp195));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp196 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_externref"), (char*)"regex", (long)(__maiaregex__new("^externref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp254 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp253, (long)(__maia_arr_value_tmp196));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp197 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_exnref"), (char*)"regex", (long)(__maiaregex__new("^exnref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp255 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp254, (long)(__maia_arr_value_tmp197));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp198 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_ref"), (char*)"regex", (long)(__maiaregex__new("^ref", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp256 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp255, (long)(__maia_arr_value_tmp198));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp199 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_null"), (char*)"regex", (long)(__maiaregex__new("^null", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp257 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp256, (long)(__maia_arr_value_tmp199));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp200 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i32"), (char*)"regex", (long)(__maiaregex__new("^i32", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp258 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp257, (long)(__maia_arr_value_tmp200));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp201 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_i64"), (char*)"regex", (long)(__maiaregex__new("^i64", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp259 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp258, (long)(__maia_arr_value_tmp201));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp202 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f32"), (char*)"regex", (long)(__maiaregex__new("^f32", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp260 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp259, (long)(__maia_arr_value_tmp202));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp203 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_f64"), (char*)"regex", (long)(__maiaregex__new("^f64", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp261 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp260, (long)(__maia_arr_value_tmp203));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp204 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_v128"), (char*)"regex", (long)(__maiaregex__new("^v128", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp262 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp261, (long)(__maia_arr_value_tmp204));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp205 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN__5F_s"), (char*)"regex", (long)(__maiaregex__new("^_s", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp263 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp262, (long)(__maia_arr_value_tmp205));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp206 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN__5F_u"), (char*)"regex", (long)(__maiaregex__new("^_u", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp264 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp263, (long)(__maia_arr_value_tmp206));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp207 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_offset_3D_"), (char*)"regex", (long)(__maiaregex__new("^offset=", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp265 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp264, (long)(__maia_arr_value_tmp207));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp208 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("TOKEN_align_3D_"), (char*)"regex", (long)(__maiaregex__new("^align=", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp266 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp265, (long)(__maia_arr_value_tmp208));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp209 = (void*)(maia_obj_literal3__pvlpvlpvl((char*)"type", (long)("skip"), (char*)"regex", (long)(__maiaregex__new("^(?:[\\u0009\\u000A\\u000D\\u0020]+|\073\073[^\\n\\r\\u2028\\u2029]*(?:\\n|\\r|\\u2028|\\u2029|$)|\\(\073[\\s\\S]*?\073\\))+", "")), (char*)"skip", (long)(1)));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp267 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp266, (long)(__maia_arr_value_tmp209));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp210 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("string"), (char*)"regex", (long)(__maiaregex__new("^\"(?:(?:[\\u0009]|[\\u000a]|[\\u000d]|[\\u0020-\\u0021]|[\\u0023-\\u005b]|[\\u005d-\\ud7ff]|[\\ue000-\\ufffd]|(?:[\\ud800][\\udc00-\\udfff]|[\\ud801-\\udbfe][\\udc00-\\udfff]|[\\udbff][\\udc00-\\udfff])|\\\\(?:[\\u0000-\\ud7ff]|[\\ue000-\\ufffd]|[\\ud800][\\udc00-\\udfff]|[\\ud801-\\udbfe][\\udc00-\\udfff]|[\\udbff][\\udc00-\\udfff])))*\"", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp268 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp267, (long)(__maia_arr_value_tmp210));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp211 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("integer"), (char*)"regex", (long)(__maiaregex__new("^-(?:[0-9])+", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp269 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp268, (long)(__maia_arr_value_tmp211));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp212 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("nat"), (char*)"regex", (long)(__maiaregex__new("^(?:[0-9])+", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp270 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp269, (long)(__maia_arr_value_tmp212));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp213 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("float"), (char*)"regex", (long)(__maiaregex__new("^(?:(?:(?:\\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*(?:\\.(?:(?:[0-9])+(?:(?:_(?:[0-9])+))*)?)(?:(?:(?:e|E)(?:(?:\\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*))?|(?:(?:\\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*(?:(?:e|E)(?:(?:\\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*)|(?:(?:\\+|-))?0x(?:[0-9A-Fa-f])+(?:(?:_(?:[0-9A-Fa-f])+))*(?:(?:\\.(?:(?:[0-9A-Fa-f])+(?:(?:_(?:[0-9A-Fa-f])+))*)?))?(?:(?:(?:p|P)(?:(?:\\+|-))?(?:[0-9])+(?:(?:_(?:[0-9])+))*))?|(?:(?:\\+|-))?inf|(?:(?:\\+|-))?nan(?:(?::0x(?:[0-9A-Fa-f])+(?:(?:_(?:[0-9A-Fa-f])+))*))?)", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp271 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp270, (long)(__maia_arr_value_tmp213));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp214 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("sign"), (char*)"regex", (long)(__maiaregex__new("^(?:\\+|-)", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp272 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp271, (long)(__maia_arr_value_tmp214));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp215 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("identifier"), (char*)"regex", (long)(__maiaregex__new("^\\$[A-Za-z_](?:[A-Za-z0-9_])*", ""))));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_builder_tmp273 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp272, (long)(__maia_arr_value_tmp215));
-  if (__exc_active()) {
-    return;
-  }
-  {
+  if (__exc_active()) return;
   void* __maia_arr_value_tmp216 = (void*)(maia_obj_literal2__pvlpvl((char*)"type", (long)("dottedName"), (char*)"regex", (long)(__maiaregex__new("^[A-Za-z_](?:[A-Za-z0-9_])*(?:(?:\\.[A-Za-z_](?:[A-Za-z0-9_])*))+", ""))));
-  if (__exc_active()) {
-    return;
+  if (__exc_active()) return;
+  void* __maia_arr_builder_tmp274 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp273, (long)(__maia_arr_value_tmp216));
+  if (__exc_active()) return;
+  self->tokenPatterns = maia_arr_builder_end__pv(__maia_arr_builder_tmp274);
+  if (__exc_active()) return;
+  const void* buckets = maia_arr_literal0();
+  if (__exc_active()) return;
+  {
+  double bi = 0;
+  for (;
+  bi < 128;
+  bi++)
+  {
+  {
+  const void* emptyBucket = maia_arr_literal0();
+  maia_array_push__pvl((void*)(buckets), (long)(emptyBucket));
+  }
+  }
+  }
+  if (__exc_active()) return;
+  {
+  double pi = 0;
+  for (;
+  pi < maia_runtime_value_length__pv((void*)(self->tokenPatterns));
+  pi++)
+  {
+  {
+  const void* pat = maia_runtime_value_get_index__pvi((void*)(self->tokenPatterns), (int)(pi));
+  void* __maia_logical_tmp321 = (void*)(maia_runtime_value_get_property__pvpv((void*)(pat), (void*)"type"));
+  void* __maia_logical_tmp322 = (void*)(maia_runtime_value_get_property__pvpv((void*)(pat), (void*)"type"));
+  const char* t = (const char*)((((__maia_logical_tmp322 != 0)) ? __maia_logical_tmp322 : ""));
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("skip"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(32))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(9))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(10))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(13))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(59))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(40))), (long)(pat));
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("string"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(34))), (long)(pat));
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("integer"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(45))), (long)(pat));
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0))
+  {
+  {
+  {
+  double c = 48;
+  for (;
+  c <= 57;
+  c++)
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(c))), (long)(pat));
+  }
+  }
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("float"))) == 0))
+  {
+  {
+  {
+  double c = 48;
+  for (;
+  c <= 57;
+  c++)
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(c))), (long)(pat));
+  }
+  }
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(43))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(45))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(105))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(110))), (long)(pat));
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("sign"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(43))), (long)(pat));
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(45))), (long)(pat));
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("identifier"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(36))), (long)(pat));
+  }
+  }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("dottedName"))) == 0))
+  {
+  {
+  {
+  double c = 65;
+  for (;
+  c <= 90;
+  c++)
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(c))), (long)(pat));
+  }
   }
   {
-  void* __maia_arr_builder_tmp274 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp273, (long)(__maia_arr_value_tmp216));
-  if (__exc_active()) {
-    return;
+  double c = 97;
+  for (;
+  c <= 122;
+  c++)
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(c))), (long)(pat));
   }
-  self->tokenPatterns = maia_arr_builder_end__pv(__maia_arr_builder_tmp274);
-  if (__exc_active()) {
-    return;
   }
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(95))), (long)(pat));
   }
   }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__28_"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(40))), (long)(pat));
   }
   }
+  else
+  {
+  if ((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__29_"))) == 0))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(41))), (long)(pat));
   }
   }
+  else
+  {
+  double __maia_logical_tmp323 = (double)((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__5F_s"))) == 0));
+  if ((((__maia_logical_tmp323 != 0)) ? __maia_logical_tmp323 : (strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__5F_u"))) == 0)))
+  {
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(95))), (long)(pat));
   }
   }
+  else
+  {
+  void* __maia_logical_tmp324 = (void*)(maia_str_startsWith__pvpv((const char*)(t), (const char*)("TOKEN_")));
+  if ((((__maia_logical_tmp324 != 0)) ? maia_runtime_value_length__pv((void*)(t)) > 6 : __maia_logical_tmp324))
+  {
+  {
+  const int fc = (int)(maia_str_charCodeAt__pvi((const char*)(t), (int)(6))) | (int)(0);
+  double __maia_logical_tmp325 = (double)(fc >= 0);
+  if ((((__maia_logical_tmp325 != 0)) ? fc < 128 : __maia_logical_tmp325))
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(fc))), (long)(pat));
   }
   }
   }
+  else
+  {
+  {
+  {
+  double c = 0;
+  for (;
+  c < 128;
+  c++)
+  {
+  maia_array_push__pvl((void*)(maia_runtime_value_get_index__pvi((void*)(buckets), (int)(c))), (long)(pat));
   }
   }
   }
@@ -27321,376 +26291,43 @@ void Lexer_ctor_init__pvi(Lexer* self, int input) {
   }
   }
   }
+  if (__exc_active()) return;
+  self->firstCharBuckets = buckets;
+  const void* kwMap = maia_map_new__pv((void*)(0));
+  if (__exc_active()) return;
+  {
+  double pi = 0;
+  for (;
+  pi < maia_runtime_value_length__pv((void*)(self->tokenPatterns));
+  pi++)
+  {
+  {
+  const void* pat = maia_runtime_value_get_index__pvi((void*)(self->tokenPatterns), (int)(pi));
+  void* __maia_logical_tmp326 = (void*)(maia_runtime_value_get_property__pvpv((void*)(pat), (void*)"type"));
+  void* __maia_logical_tmp327 = (void*)(maia_runtime_value_get_property__pvpv((void*)(pat), (void*)"type"));
+  const char* t = (const char*)((((__maia_logical_tmp327 != 0)) ? __maia_logical_tmp327 : ""));
+  if (!((int)(maia_str_startsWith__pvpv((const char*)(t), (const char*)("TOKEN_")))))
+  {
+  continue;
   }
+  double __maia_logical_tmp328 = (double)((strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__28_"))) == 0));
+  double __maia_logical_tmp329 = (double)((((__maia_logical_tmp328 != 0)) ? __maia_logical_tmp328 : (strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__29_"))) == 0)));
+  double __maia_logical_tmp330 = (double)((((__maia_logical_tmp329 != 0)) ? __maia_logical_tmp329 : (strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__5F_s"))) == 0)));
+  double __maia_logical_tmp331 = (double)((((__maia_logical_tmp330 != 0)) ? __maia_logical_tmp330 : (strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN__5F_u"))) == 0)));
+  double __maia_logical_tmp332 = (double)((((__maia_logical_tmp331 != 0)) ? __maia_logical_tmp331 : (strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN_offset_3D_"))) == 0)));
+  if ((((__maia_logical_tmp332 != 0)) ? __maia_logical_tmp332 : (strcmp(maia_console_to_cstr_string__pv((const char*)(t)), maia_console_to_cstr_string__pv((const char*)("TOKEN_align_3D_"))) == 0)))
+  {
+  continue;
   }
+  const char* __maia_str_chain_13 = __maiaregex__replace((const char*)(__maia_str_slice((const char*)(t), (int)(6), (int)(-1), 0)), (void*)(__maiaregex__new("_5F_", "g")), (const char*)("_"));
+  const char* __maia_str_chain_14 = __maiaregex__replace((const char*)(__maia_str_chain_13), (void*)(__maiaregex__new("_2E_", "g")), (const char*)("."));
+  const char* kw = __maia_str_chain_14;
+  maia_map_set__pvll((void*)(kwMap), (long)(kw), (long)(t));
   }
   }
   }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
-  }
+  if (__exc_active()) return;
+  self->keywordMap = kwMap;
 }
 
 void Lexer_ctor_init_pvi__pvi(Lexer* self, int input) {
@@ -27726,8 +26363,8 @@ int Lexer_meth_isTemplateSpanPattern__pvii(Lexer* self, int pos, int kind) {
           continue;
         }
       }
-      double __maia_logical_tmp317 = (double)(((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("$"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("$"))) == 0));
-      if ((((__maia_logical_tmp317 != 0)) ? ((unsigned long)((const char*)(long)(next)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\173"))) >= 1024 && strcmp((const char*)(long)(next), maia_console_to_cstr_string__pv((const char*)("\173"))) == 0) : __maia_logical_tmp317)) {
+      double __maia_logical_tmp333 = (double)(((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("$"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("$"))) == 0));
+      if ((((__maia_logical_tmp333 != 0)) ? ((unsigned long)((const char*)(long)(next)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\173"))) >= 1024 && strcmp((const char*)(long)(next), maia_console_to_cstr_string__pv((const char*)("\173"))) == 0) : __maia_logical_tmp333)) {
         {
           return (int)(((unsigned long)((const char*)(long)(kind)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TemplateMiddle"))) >= 1024 && strcmp((const char*)(long)(kind), maia_console_to_cstr_string__pv((const char*)("TemplateMiddle"))) == 0));
         }
@@ -27800,11 +26437,11 @@ int Lexer_meth_decrementTemplateBraceDepth__pv(Lexer* self) {
     return 0;
   }
   {
-  double __maia_logical_tmp318 = (double)(index >= 0);
+  double __maia_logical_tmp334 = (double)(index >= 0);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp318 != 0)) ? maia_runtime_value_get_index__pvi((void*)(self->templateBraceDepthStack), (int)(index)) > 0 : __maia_logical_tmp318)) {
+  if ((((__maia_logical_tmp334 != 0)) ? maia_runtime_value_get_index__pvi((void*)(self->templateBraceDepthStack), (int)(index)) > 0 : __maia_logical_tmp334)) {
     {
       self->templateBraceDepthStack -= 1;
     }
@@ -27817,8 +26454,327 @@ int Lexer_meth_decrementTemplateBraceDepth__pv(Lexer* self) {
 }
 
 int Lexer_meth_tokenize__pv(Lexer* self) {
-  while (self->position < maia_runtime_value_length__pv((void*)(self->input))) {
+  void* __maia_logical_tmp335 = (void*)(self->input);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  void* __maia_logical_tmp336 = (void*)(self->input);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  const char* fullInput = (const char*)((((__maia_logical_tmp336 != 0)) ? __maia_logical_tmp336 : ""));
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  const int fullLen = (int)(maia_runtime_value_length__pv((void*)(fullInput))) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  if (fullLen <= 512) {
     {
+      Lexer_meth_priv_tokenizeChunk__pvii(self, fullInput, 0);
+      self->position = fullLen;
+      maia_array_push__pvl((void*)(self->tokens), (long)(maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("EOF"), (char*)"value", (long)(""), (char*)"start", (long)(fullLen), (char*)"end", (long)(fullLen))));
+      return (int)(self->tokens);
+    }
+  }
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  int lineStart = (int)(0) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  while (lineStart < fullLen) {
+    {
+      int nlPos = (int)(maia_str_indexOf__pvpvi((const char*)(fullInput), (const char*)("\n"), (int)(lineStart))) | (int)(0);
+      int lineEnd = (int)(((nlPos >= 0) ? (nlPos) : (fullLen))) | (int)(0);
+      const char* chunk = __maia_str_slice((const char*)(fullInput), (int)(lineStart), (int)(lineEnd), 1);
+      double __maia_logical_tmp337 = (double)(maia_str_indexOf__pvpvi((const char*)(chunk), (const char*)("(\073"), (int)(0)) >= 0);
+      if ((((__maia_logical_tmp337 != 0)) ? maia_str_indexOf__pvpvi((const char*)(chunk), (const char*)("\073)"), (int)(0)) < 0 : __maia_logical_tmp337)) {
+        {
+          const int closeBc = (int)(maia_str_indexOf__pvpvi((const char*)(fullInput), (const char*)("\073)"), (int)(lineStart))) | (int)(0);
+          if (closeBc >= 0) {
+            {
+              nlPos = (int)(maia_str_indexOf__pvpvi((const char*)(fullInput), (const char*)("\n"), (int)(closeBc))) | (int)(0);
+              lineEnd = (int)(((nlPos >= 0) ? (nlPos) : (fullLen))) | (int)(0);
+              chunk = __maia_str_slice((const char*)(fullInput), (int)(lineStart), (int)(lineEnd), 1);
+            }
+          }
+        }
+      }
+      Lexer_meth_priv_tokenizeChunk__pvii(self, chunk, lineStart);
+      lineStart = (int)(((nlPos >= 0) ? (lineEnd + 1) : (fullLen))) | (int)(0);
+    }
+  }
+  if (__exc_active()) {
+    return 0;
+  }
+  self->position = fullLen;
+  (void)maia_array_push__pvl((void*)(self->tokens), (long)(maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("EOF"), (char*)"value", (long)(""), (char*)"start", (long)(fullLen), (char*)"end", (long)(fullLen))));
+  if (__exc_active()) {
+    return 0;
+  }
+  return (int)(self->tokens);
+  }
+  }
+  }
+  }
+}
+
+int Lexer_meth_priv_tokenizeChunk__pvii(Lexer* self, int chunkInput, int baseOffset) {
+  const void* origInput = self->input;
+  void* __maia_logical_tmp338 = (void*)(chunkInput);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  void* __maia_logical_tmp339 = (void*)(chunkInput);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  const char* input = (const char*)((((__maia_logical_tmp339 != 0)) ? __maia_logical_tmp339 : ""));
+  if (__exc_active()) {
+    return 0;
+  }
+  self->input = input;
+  self->position = 0;
+  {
+  const int base = (int)(baseOffset) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  const int len = (int)(maia_runtime_value_length__pv((void*)(input))) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  int pos = (int)(0) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  while (pos < len) {
+    {
+      const int pos0 = (int)(pos) | (int)(0);
+      const int c0 = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(pos0))) | (int)(0);
+double __maia_logical_tmp340 = (double)(c0 == 32);
+      double __maia_logical_tmp341 = (double)((((__maia_logical_tmp340 != 0)) ? __maia_logical_tmp340 : c0 == 9));
+      double __maia_logical_tmp342 = (double)((((__maia_logical_tmp341 != 0)) ? __maia_logical_tmp341 : c0 == 10));
+      if ((((__maia_logical_tmp342 != 0)) ? __maia_logical_tmp342 : c0 == 13)) {
+        {
+          int p = (int)(pos0 + 1) | (int)(0);
+          while (p < len) {
+            {
+              const int cp = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0);
+double __maia_logical_tmp343 = (double)(cp != 32);
+              double __maia_logical_tmp344 = (double)((((__maia_logical_tmp343 != 0)) ? cp != 9 : __maia_logical_tmp343));
+              double __maia_logical_tmp345 = (double)((((__maia_logical_tmp344 != 0)) ? cp != 10 : __maia_logical_tmp344));
+              if ((((__maia_logical_tmp345 != 0)) ? cp != 13 : __maia_logical_tmp345)) {
+                break;
+              }
+              p = (int)(p + 1) | (int)(0);
+            }
+          }
+          pos = p;
+          continue;
+        }
+      }
+double __maia_logical_tmp346 = (double)(pos0 + 1 >= len);
+double __maia_logical_tmp347 = (double)(c0 == 40);
+      if ((((__maia_logical_tmp347 != 0)) ? (((__maia_logical_tmp346 != 0)) ? __maia_logical_tmp346 : (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(pos0 + 1))) | (int)(0) != 59) : __maia_logical_tmp347)) {
+        {
+          const int tokOpen = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("TOKEN__28_"), (char*)"value", (long)("("), (char*)"start", (long)((int)(base + pos0) | (int)(0)), (char*)"end", (long)((int)(base + pos0 + 1) | (int)(0)));
+          maia_array_push__pvl((void*)(self->tokens), (long)(tokOpen));
+          pos = (int)(pos0 + 1) | (int)(0);
+          continue;
+        }
+      }
+      if (c0 == 41) {
+        {
+          const int tokClose = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("TOKEN__29_"), (char*)"value", (long)(")"), (char*)"start", (long)((int)(base + pos0) | (int)(0)), (char*)"end", (long)((int)(base + pos0 + 1) | (int)(0)));
+          maia_array_push__pvl((void*)(self->tokens), (long)(tokClose));
+          pos = (int)(pos0 + 1) | (int)(0);
+          continue;
+        }
+      }
+double __maia_logical_tmp348 = (double)(c0 == 36);
+      if ((((__maia_logical_tmp348 != 0)) ? pos0 + 1 < len : __maia_logical_tmp348)) {
+        {
+          const int c1 = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(pos0 + 1))) | (int)(0);
+double __maia_logical_tmp349 = (double)(c1 >= 65);
+double __maia_logical_tmp350 = (double)(c1 >= 97);
+          double __maia_logical_tmp351 = (double)((((__maia_logical_tmp349 != 0)) ? c1 <= 90 : __maia_logical_tmp349));
+          double __maia_logical_tmp352 = (double)((((__maia_logical_tmp351 != 0)) ? __maia_logical_tmp351 : (((__maia_logical_tmp350 != 0)) ? c1 <= 122 : __maia_logical_tmp350)));
+          if ((((__maia_logical_tmp352 != 0)) ? __maia_logical_tmp352 : c1 == 95)) {
+            {
+              int p = (int)(pos0 + 2) | (int)(0);
+              while (p < len) {
+                {
+                  const int cp = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0);
+double __maia_logical_tmp353 = (double)(cp >= 65);
+double __maia_logical_tmp354 = (double)(cp >= 97);
+double __maia_logical_tmp355 = (double)(cp >= 48);
+                  double __maia_logical_tmp356 = (double)((((__maia_logical_tmp353 != 0)) ? cp <= 90 : __maia_logical_tmp353));
+                  double __maia_logical_tmp357 = (double)((((__maia_logical_tmp356 != 0)) ? __maia_logical_tmp356 : (((__maia_logical_tmp354 != 0)) ? cp <= 122 : __maia_logical_tmp354)));
+                  double __maia_logical_tmp358 = (double)((((__maia_logical_tmp357 != 0)) ? __maia_logical_tmp357 : (((__maia_logical_tmp355 != 0)) ? cp <= 57 : __maia_logical_tmp355)));
+                  if (!((int)((((__maia_logical_tmp358 != 0)) ? __maia_logical_tmp358 : cp == 95)))) {
+                    break;
+                  }
+                  p = (int)(p + 1) | (int)(0);
+                }
+              }
+              const int tokIdent = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("identifier"), (char*)"value", (long)(__maia_str_slice((const char*)(input), (int)(pos0), (int)(p), 1)), (char*)"start", (long)((int)(base + pos0) | (int)(0)), (char*)"end", (long)((int)(base + p) | (int)(0)));
+              maia_array_push__pvl((void*)(self->tokens), (long)(tokIdent));
+              pos = p;
+              continue;
+            }
+          }
+        }
+      }
+double __maia_logical_tmp359 = (double)(c0 == 59);
+      double __maia_logical_tmp360 = (double)((((__maia_logical_tmp359 != 0)) ? pos0 + 1 < len : __maia_logical_tmp359));
+      if ((((__maia_logical_tmp360 != 0)) ? (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(pos0 + 1))) | (int)(0) == 59 : __maia_logical_tmp360)) {
+        {
+          int p = (int)(pos0 + 2) | (int)(0);
+          while (p < len) {
+            {
+              const int cp = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0);
+double __maia_logical_tmp361 = (double)(cp == 10);
+              double __maia_logical_tmp362 = (double)((((__maia_logical_tmp361 != 0)) ? __maia_logical_tmp361 : cp == 13));
+              double __maia_logical_tmp363 = (double)((((__maia_logical_tmp362 != 0)) ? __maia_logical_tmp362 : cp == 0x2028));
+              if ((((__maia_logical_tmp363 != 0)) ? __maia_logical_tmp363 : cp == 0x2029)) {
+                {
+                  p = (int)(p + 1) | (int)(0);
+                  break;
+                }
+              }
+              p = (int)(p + 1) | (int)(0);
+            }
+          }
+          pos = p;
+          continue;
+        }
+      }
+double __maia_logical_tmp364 = (double)(c0 >= 48);
+      if ((((__maia_logical_tmp364 != 0)) ? c0 <= 57 : __maia_logical_tmp364)) {
+        {
+          int p = (int)(pos0 + 1) | (int)(0);
+          while (p < len) {
+            {
+              const int cp = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0);
+double __maia_logical_tmp365 = (double)(cp < 48);
+              if ((((__maia_logical_tmp365 != 0)) ? __maia_logical_tmp365 : cp > 57)) {
+                break;
+              }
+              p = (int)(p + 1) | (int)(0);
+            }
+          }
+          const int nextC = ((p < len) ? ((int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0)) : (32));
+double __maia_logical_tmp366 = (double)(nextC == 32);
+          double __maia_logical_tmp367 = (double)((((__maia_logical_tmp366 != 0)) ? __maia_logical_tmp366 : nextC == 9));
+          double __maia_logical_tmp368 = (double)((((__maia_logical_tmp367 != 0)) ? __maia_logical_tmp367 : nextC == 10));
+          double __maia_logical_tmp369 = (double)((((__maia_logical_tmp368 != 0)) ? __maia_logical_tmp368 : nextC == 13));
+          double __maia_logical_tmp370 = (double)((((__maia_logical_tmp369 != 0)) ? __maia_logical_tmp369 : nextC == 41));
+          double __maia_logical_tmp371 = (double)((((__maia_logical_tmp370 != 0)) ? __maia_logical_tmp370 : nextC == 40));
+          if ((((__maia_logical_tmp371 != 0)) ? __maia_logical_tmp371 : nextC == 59)) {
+            {
+              const int tokNat = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("nat"), (char*)"value", (long)(__maia_str_slice((const char*)(input), (int)(pos0), (int)(p), 1)), (char*)"start", (long)((int)(base + pos0) | (int)(0)), (char*)"end", (long)((int)(base + p) | (int)(0)));
+              maia_array_push__pvl((void*)(self->tokens), (long)(tokNat));
+              pos = p;
+              continue;
+            }
+          }
+        }
+      }
+double __maia_logical_tmp372 = (double)(c0 == 45);
+      if ((((__maia_logical_tmp372 != 0)) ? pos0 + 1 < len : __maia_logical_tmp372)) {
+        {
+          const int c1 = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(pos0 + 1))) | (int)(0);
+double __maia_logical_tmp373 = (double)(c1 >= 48);
+          if ((((__maia_logical_tmp373 != 0)) ? c1 <= 57 : __maia_logical_tmp373)) {
+            {
+              int p = (int)(pos0 + 2) | (int)(0);
+              while (p < len) {
+                {
+                  const int cp = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0);
+double __maia_logical_tmp374 = (double)(cp < 48);
+                  if ((((__maia_logical_tmp374 != 0)) ? __maia_logical_tmp374 : cp > 57)) {
+                    break;
+                  }
+                  p = (int)(p + 1) | (int)(0);
+                }
+              }
+              const int nextC = ((p < len) ? ((int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0)) : (32));
+double __maia_logical_tmp375 = (double)(nextC == 32);
+              double __maia_logical_tmp376 = (double)((((__maia_logical_tmp375 != 0)) ? __maia_logical_tmp375 : nextC == 9));
+              double __maia_logical_tmp377 = (double)((((__maia_logical_tmp376 != 0)) ? __maia_logical_tmp376 : nextC == 10));
+              double __maia_logical_tmp378 = (double)((((__maia_logical_tmp377 != 0)) ? __maia_logical_tmp377 : nextC == 13));
+              double __maia_logical_tmp379 = (double)((((__maia_logical_tmp378 != 0)) ? __maia_logical_tmp378 : nextC == 41));
+              double __maia_logical_tmp380 = (double)((((__maia_logical_tmp379 != 0)) ? __maia_logical_tmp379 : nextC == 40));
+              if ((((__maia_logical_tmp380 != 0)) ? __maia_logical_tmp380 : nextC == 59)) {
+                {
+                  const int tokInt = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("integer"), (char*)"value", (long)(__maia_str_slice((const char*)(input), (int)(pos0), (int)(p), 1)), (char*)"start", (long)((int)(base + pos0) | (int)(0)), (char*)"end", (long)((int)(base + p) | (int)(0)));
+                  maia_array_push__pvl((void*)(self->tokens), (long)(tokInt));
+                  pos = p;
+                  continue;
+                }
+              }
+            }
+          }
+        }
+      }
+double __maia_logical_tmp381 = (double)(c0 >= 97);
+double __maia_logical_tmp382 = (double)(c0 >= 65);
+      double __maia_logical_tmp383 = (double)((((__maia_logical_tmp381 != 0)) ? c0 <= 122 : __maia_logical_tmp381));
+      if ((((__maia_logical_tmp383 != 0)) ? __maia_logical_tmp383 : (((__maia_logical_tmp382 != 0)) ? c0 <= 90 : __maia_logical_tmp382))) {
+        {
+          int p = (int)(pos0 + 1) | (int)(0);
+          while (p < len) {
+            {
+              const int cp = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0);
+double __maia_logical_tmp384 = (double)(cp >= 97);
+double __maia_logical_tmp385 = (double)(cp >= 65);
+double __maia_logical_tmp386 = (double)(cp >= 48);
+              double __maia_logical_tmp387 = (double)((((__maia_logical_tmp384 != 0)) ? cp <= 122 : __maia_logical_tmp384));
+              double __maia_logical_tmp388 = (double)((((__maia_logical_tmp387 != 0)) ? __maia_logical_tmp387 : (((__maia_logical_tmp385 != 0)) ? cp <= 90 : __maia_logical_tmp385)));
+              double __maia_logical_tmp389 = (double)((((__maia_logical_tmp388 != 0)) ? __maia_logical_tmp388 : (((__maia_logical_tmp386 != 0)) ? cp <= 57 : __maia_logical_tmp386)));
+              double __maia_logical_tmp390 = (double)((((__maia_logical_tmp389 != 0)) ? __maia_logical_tmp389 : cp == 95));
+              if (!((int)((((__maia_logical_tmp390 != 0)) ? __maia_logical_tmp390 : cp == 46)))) {
+                break;
+              }
+              p = (int)(p + 1) | (int)(0);
+            }
+          }
+          const int nextC = ((p < len) ? ((int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(p))) | (int)(0)) : (32));
+double __maia_logical_tmp391 = (double)(nextC == 32);
+          double __maia_logical_tmp392 = (double)((((__maia_logical_tmp391 != 0)) ? __maia_logical_tmp391 : nextC == 9));
+          double __maia_logical_tmp393 = (double)((((__maia_logical_tmp392 != 0)) ? __maia_logical_tmp392 : nextC == 10));
+          double __maia_logical_tmp394 = (double)((((__maia_logical_tmp393 != 0)) ? __maia_logical_tmp393 : nextC == 13));
+          double __maia_logical_tmp395 = (double)((((__maia_logical_tmp394 != 0)) ? __maia_logical_tmp394 : nextC == 41));
+          double __maia_logical_tmp396 = (double)((((__maia_logical_tmp395 != 0)) ? __maia_logical_tmp395 : nextC == 40));
+          if ((((__maia_logical_tmp396 != 0)) ? __maia_logical_tmp396 : nextC == 59)) {
+            {
+              const char* word = __maia_str_slice((const char*)(input), (int)(pos0), (int)(p), 1);
+              const void* kwType = ((self->keywordMap) ? (maia_map_get__pvl((void*)(self->keywordMap), (long)(word))) : (0));
+              if (kwType) {
+                {
+                  const int tokKw = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)(kwType), (char*)"value", (long)(word), (char*)"start", (long)((int)(base + pos0) | (int)(0)), (char*)"end", (long)((int)(base + p) | (int)(0)));
+                  maia_array_push__pvl((void*)(self->tokens), (long)(tokKw));
+                  pos = p;
+                  continue;
+                }
+              }
+            }
+          }
+        }
+      }
+      self->position = pos;
       int bestPattern = 0;
       int bestMatch = 0;
       const void* candidates = maia_arr_literal0();
@@ -27826,9 +26782,9 @@ int Lexer_meth_tokenize__pv(Lexer* self) {
       void* windowSize = ((remainingLen < 4096) ? (remainingLen) : (4096));
       const void* startCh = maia_runtime_value_get_index__pvi((void*)(self->input), (int)(self->position));
       const char* __maia_console_value_tmp10 = (const char*)(__String__fromCharCode(96));
-      double __maia_logical_tmp319 = (double)(((unsigned long)((const char*)(long)(startCh)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) >= 1024 && strcmp((const char*)(long)(startCh), maia_console_to_cstr_string__pv((const char*)("\""))) == 0));
-      double __maia_logical_tmp320 = (double)((((__maia_logical_tmp319 != 0)) ? __maia_logical_tmp319 : ((unsigned long)((const char*)(long)(startCh)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("'"))) >= 1024 && strcmp((const char*)(long)(startCh), maia_console_to_cstr_string__pv((const char*)("'"))) == 0)));
-      if ((((__maia_logical_tmp320 != 0)) ? __maia_logical_tmp320 : ((unsigned long)((const char*)(long)(startCh)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv(__maia_console_value_tmp10)) >= 1024 && strcmp((const char*)(long)(startCh), maia_console_to_cstr_string__pv(__maia_console_value_tmp10)) == 0))) {
+      double __maia_logical_tmp397 = (double)(((unsigned long)((const char*)(long)(startCh)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) >= 1024 && strcmp((const char*)(long)(startCh), maia_console_to_cstr_string__pv((const char*)("\""))) == 0));
+      double __maia_logical_tmp398 = (double)((((__maia_logical_tmp397 != 0)) ? __maia_logical_tmp397 : ((unsigned long)((const char*)(long)(startCh)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("'"))) >= 1024 && strcmp((const char*)(long)(startCh), maia_console_to_cstr_string__pv((const char*)("'"))) == 0)));
+      if ((((__maia_logical_tmp398 != 0)) ? __maia_logical_tmp398 : ((unsigned long)((const char*)(long)(startCh)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv(__maia_console_value_tmp10)) >= 1024 && strcmp((const char*)(long)(startCh), maia_console_to_cstr_string__pv(__maia_console_value_tmp10)) == 0))) {
         {
           double j = self->position + 1;
           while (j < maia_runtime_value_length__pv((void*)(self->input))) {
@@ -27889,20 +26845,27 @@ int Lexer_meth_tokenize__pv(Lexer* self) {
       }
       const void* isGenericNameType = maia_lambda1();
       maia_closure_bind__pvipv((void*)isGenericNameType, 1, 0);
+      const int firstCode = (int)(maia_str_charCodeAt__pvi((const char*)(input), (int)(self->position))) | (int)(0);
+      const void* buckets = self->firstCharBuckets;
+double __maia_logical_tmp399 = (double)(firstCode >= 0);
+      double __maia_logical_tmp400 = (double)((((__maia_logical_tmp399 != 0)) ? firstCode < 128 : __maia_logical_tmp399));
+double __maia_logical_tmp401 = (double)(firstCode >= 0);
+      double __maia_logical_tmp402 = (double)((((__maia_logical_tmp401 != 0)) ? firstCode < 128 : __maia_logical_tmp401));
+      const void* patternsToTry = (((((__maia_logical_tmp402 != 0)) ? buckets : __maia_logical_tmp402)) ? (maia_runtime_value_get_index__pvi((void*)(buckets), (int)(firstCode))) : (self->tokenPatterns));
       while (1) {
         {
           const char* remainingInput = __maia_str_slice((const char*)(self->input), (int)(self->position), (int)(self->position + windowSize), 1);
           bestPattern = 0;
           bestMatch = 0;
           (maia_runtime_value_set_property__pvpvl((void*)(candidates), "length", (long)(0)), 0);
-          void* __maia_it_51 = maia_iter_get_iterator__pv((void*)(self->tokenPatterns));
+          void* __maia_it_51 = maia_iter_get_iterator__pv((void*)(patternsToTry));
           while (1) {
             void* __maia_res_51 = maia_iter_next__pvi(__maia_it_51, 0);
             if (maia_iter_result_done__pv(__maia_res_51)) { break; }
             int pattern = (int)maia_iter_result_value__pv(__maia_res_51);
             {
-              double __maia_logical_tmp321 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TemplateMiddle"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TemplateMiddle"))) == 0));
-              if ((((__maia_logical_tmp321 != 0)) ? __maia_logical_tmp321 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TemplateTail"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TemplateTail"))) == 0))) {
+              double __maia_logical_tmp403 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TemplateMiddle"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TemplateMiddle"))) == 0));
+              if ((((__maia_logical_tmp403 != 0)) ? __maia_logical_tmp403 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TemplateTail"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TemplateTail"))) == 0))) {
                 {
                   continue;
                 }
@@ -27910,10 +26873,10 @@ int Lexer_meth_tokenize__pv(Lexer* self) {
               const void* regex = maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"regex");
               void* match = __maiaregex__match((const char*)(remainingInput), (void*)(regex));
               while (1) {
-                void* __maia_logical_tmp322 = (void*)(match);
-                void* __maia_logical_tmp323 = (void*)((((__maia_logical_tmp322 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(match), (void*)"index") == 0 : __maia_logical_tmp322));
-                void* __maia_logical_tmp324 = (void*)((((__maia_logical_tmp323 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(0)))) == windowSize : __maia_logical_tmp323));
-                if (!((((__maia_logical_tmp324 != 0)) ? self->position + windowSize < maia_runtime_value_length__pv((void*)(self->input)) : __maia_logical_tmp324))) { break; }
+                void* __maia_logical_tmp404 = (void*)(match);
+                void* __maia_logical_tmp405 = (void*)((((__maia_logical_tmp404 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(match), (void*)"index") == 0 : __maia_logical_tmp404));
+                void* __maia_logical_tmp406 = (void*)((((__maia_logical_tmp405 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(0)))) == windowSize : __maia_logical_tmp405));
+                if (!((((__maia_logical_tmp406 != 0)) ? self->position + windowSize < maia_runtime_value_length__pv((void*)(self->input)) : __maia_logical_tmp406))) { break; }
                 {
                   const int nextWindowSize = windowSize * 2;
                   windowSize = ((nextWindowSize < remainingLen) ? (nextWindowSize) : (remainingLen));
@@ -27921,25 +26884,25 @@ int Lexer_meth_tokenize__pv(Lexer* self) {
                   match = __maiaregex__match((const char*)(remainingInput), (void*)(regex));
                 }
               }
-              void* __maia_logical_tmp325 = (void*)(match);
-              void* __maia_logical_tmp326 = (void*)((((__maia_logical_tmp325 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(match), (void*)"index") == 0 : __maia_logical_tmp325));
-              if ((((__maia_logical_tmp326 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(0)))) > 0 : __maia_logical_tmp326)) {
+              void* __maia_logical_tmp407 = (void*)(match);
+              void* __maia_logical_tmp408 = (void*)((((__maia_logical_tmp407 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(match), (void*)"index") == 0 : __maia_logical_tmp407));
+              if ((((__maia_logical_tmp408 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(0)))) > 0 : __maia_logical_tmp408)) {
                 {
                   void* effectivePattern = pattern;
                   void* effectiveMatch = match;
-double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
-                  double __maia_logical_tmp328 = (double)((((__maia_logical_tmp327 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) == 0) : __maia_logical_tmp327));
-                  if ((((__maia_logical_tmp328 != 0)) ? Lexer_meth_currentTemplateBraceDepth__pv(self) == 0 : __maia_logical_tmp328)) {
+double __maia_logical_tmp409 = (double)(self->templateDepth > 0);
+                  double __maia_logical_tmp410 = (double)((((__maia_logical_tmp409 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) == 0) : __maia_logical_tmp409));
+                  if ((((__maia_logical_tmp410 != 0)) ? Lexer_meth_currentTemplateBraceDepth__pv(self) == 0 : __maia_logical_tmp410)) {
                     {
                       if (Lexer_meth_isTemplateSpanPattern__pvii(self, self->position, "TemplateMiddle")) {
                         {
                           const void* templateMiddle = maia_array_find__pvpv((void*)(self->tokenPatterns), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 2, 1, 0, 0)));
                           void* templateMatch = ((templateMiddle) ? (__maiaregex__match((const char*)(remainingInput), (void*)(maia_runtime_value_get_property__pvpv((void*)(templateMiddle), (void*)"regex")))) : (0));
                           while (1) {
-                            void* __maia_logical_tmp329 = (void*)(templateMatch);
-                            void* __maia_logical_tmp330 = (void*)((((__maia_logical_tmp329 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp329));
-                            void* __maia_logical_tmp331 = (void*)((((__maia_logical_tmp330 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) == windowSize : __maia_logical_tmp330));
-                            if (!((((__maia_logical_tmp331 != 0)) ? self->position + windowSize < maia_runtime_value_length__pv((void*)(self->input)) : __maia_logical_tmp331))) { break; }
+                            void* __maia_logical_tmp411 = (void*)(templateMatch);
+                            void* __maia_logical_tmp412 = (void*)((((__maia_logical_tmp411 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp411));
+                            void* __maia_logical_tmp413 = (void*)((((__maia_logical_tmp412 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) == windowSize : __maia_logical_tmp412));
+                            if (!((((__maia_logical_tmp413 != 0)) ? self->position + windowSize < maia_runtime_value_length__pv((void*)(self->input)) : __maia_logical_tmp413))) { break; }
                             {
                               const int nextWindowSize = windowSize * 2;
                               windowSize = ((nextWindowSize < remainingLen) ? (nextWindowSize) : (remainingLen));
@@ -27947,9 +26910,9 @@ double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
                               templateMatch = __maiaregex__match((const char*)(remainingInput), (void*)(maia_runtime_value_get_property__pvpv((void*)(templateMiddle), (void*)"regex")));
                             }
                           }
-                          void* __maia_logical_tmp332 = (void*)(templateMatch);
-                          void* __maia_logical_tmp333 = (void*)((((__maia_logical_tmp332 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp332));
-                          if ((((__maia_logical_tmp333 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) > 0 : __maia_logical_tmp333)) {
+                          void* __maia_logical_tmp414 = (void*)(templateMatch);
+                          void* __maia_logical_tmp415 = (void*)((((__maia_logical_tmp414 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp414));
+                          if ((((__maia_logical_tmp415 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) > 0 : __maia_logical_tmp415)) {
                             {
                               effectivePattern = templateMiddle;
                               effectiveMatch = templateMatch;
@@ -27963,10 +26926,10 @@ double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
                             const void* templateTail = maia_array_find__pvpv((void*)(self->tokenPatterns), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 3, 1, 0, 0)));
                             void* templateMatch = ((templateTail) ? (__maiaregex__match((const char*)(remainingInput), (void*)(maia_runtime_value_get_property__pvpv((void*)(templateTail), (void*)"regex")))) : (0));
                             while (1) {
-                              void* __maia_logical_tmp334 = (void*)(templateMatch);
-                              void* __maia_logical_tmp335 = (void*)((((__maia_logical_tmp334 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp334));
-                              void* __maia_logical_tmp336 = (void*)((((__maia_logical_tmp335 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) == windowSize : __maia_logical_tmp335));
-                              if (!((((__maia_logical_tmp336 != 0)) ? self->position + windowSize < maia_runtime_value_length__pv((void*)(self->input)) : __maia_logical_tmp336))) { break; }
+                              void* __maia_logical_tmp416 = (void*)(templateMatch);
+                              void* __maia_logical_tmp417 = (void*)((((__maia_logical_tmp416 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp416));
+                              void* __maia_logical_tmp418 = (void*)((((__maia_logical_tmp417 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) == windowSize : __maia_logical_tmp417));
+                              if (!((((__maia_logical_tmp418 != 0)) ? self->position + windowSize < maia_runtime_value_length__pv((void*)(self->input)) : __maia_logical_tmp418))) { break; }
                               {
                                 const int nextWindowSize = windowSize * 2;
                                 windowSize = ((nextWindowSize < remainingLen) ? (nextWindowSize) : (remainingLen));
@@ -27974,9 +26937,9 @@ double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
                                 templateMatch = __maiaregex__match((const char*)(remainingInput), (void*)(maia_runtime_value_get_property__pvpv((void*)(templateTail), (void*)"regex")));
                               }
                             }
-                            void* __maia_logical_tmp337 = (void*)(templateMatch);
-                            void* __maia_logical_tmp338 = (void*)((((__maia_logical_tmp337 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp337));
-                            if ((((__maia_logical_tmp338 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) > 0 : __maia_logical_tmp338)) {
+                            void* __maia_logical_tmp419 = (void*)(templateMatch);
+                            void* __maia_logical_tmp420 = (void*)((((__maia_logical_tmp419 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(templateMatch), (void*)"index") == 0 : __maia_logical_tmp419));
+                            if ((((__maia_logical_tmp420 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(templateMatch), (int)(0)))) > 0 : __maia_logical_tmp420)) {
                               {
                                 effectivePattern = templateTail;
                                 effectiveMatch = templateMatch;
@@ -27988,15 +26951,15 @@ double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
                     }
                   }
                   maia_array_push__pvl((void*)(candidates), (long)(maia_obj_literal2__pvlpvl((char*)"pattern", (long)(effectivePattern), (char*)"match", (long)(effectiveMatch))));
-                  int __maia_logical_tmp339 = maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(effectiveMatch), (int)(0)))) == maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))));
-                  void* __maia_logical_tmp340 = (void*)((((__maia_logical_tmp339 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(effectivePattern), (void*)"skip") : __maia_logical_tmp339));
-                  int __maia_logical_tmp341 = maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(effectiveMatch), (int)(0)))) == maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))));
-                  void* __maia_logical_tmp342 = (void*)((((__maia_logical_tmp341 != 0)) ? bestPattern : __maia_logical_tmp341));
-                  void* __maia_logical_tmp343 = (void*)((((__maia_logical_tmp342 != 0)) ? maia_closure_call_i32_1__pvi((void*)(isGenericNameType), (int)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) : __maia_logical_tmp342));
-                  void* __maia_logical_tmp344 = (void*)(!((int)(bestMatch)));
-                  void* __maia_logical_tmp345 = (void*)((((__maia_logical_tmp344 != 0)) ? __maia_logical_tmp344 : maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(effectiveMatch), (int)(0)))) > maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))))));
-                  void* __maia_logical_tmp346 = (void*)((((__maia_logical_tmp345 != 0)) ? __maia_logical_tmp345 : (((__maia_logical_tmp340 != 0)) ? !((int)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"skip"))) : __maia_logical_tmp340)));
-                  if ((((__maia_logical_tmp346 != 0)) ? __maia_logical_tmp346 : (((__maia_logical_tmp343 != 0)) ? !((int)(maia_closure_call_i32_1__pvi((void*)(isGenericNameType), (int)(maia_runtime_value_get_property__pvpv((void*)(effectivePattern), (void*)"type"))))) : __maia_logical_tmp343))) {
+                  int __maia_logical_tmp421 = maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(effectiveMatch), (int)(0)))) == maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))));
+                  void* __maia_logical_tmp422 = (void*)((((__maia_logical_tmp421 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(effectivePattern), (void*)"skip") : __maia_logical_tmp421));
+                  int __maia_logical_tmp423 = maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(effectiveMatch), (int)(0)))) == maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))));
+                  void* __maia_logical_tmp424 = (void*)((((__maia_logical_tmp423 != 0)) ? bestPattern : __maia_logical_tmp423));
+                  void* __maia_logical_tmp425 = (void*)((((__maia_logical_tmp424 != 0)) ? maia_closure_call_i32_1__pvi((void*)(isGenericNameType), (int)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) : __maia_logical_tmp424));
+                  void* __maia_logical_tmp426 = (void*)(!((int)(bestMatch)));
+                  void* __maia_logical_tmp427 = (void*)((((__maia_logical_tmp426 != 0)) ? __maia_logical_tmp426 : maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(effectiveMatch), (int)(0)))) > maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))))));
+                  void* __maia_logical_tmp428 = (void*)((((__maia_logical_tmp427 != 0)) ? __maia_logical_tmp427 : (((__maia_logical_tmp422 != 0)) ? !((int)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"skip"))) : __maia_logical_tmp422)));
+                  if ((((__maia_logical_tmp428 != 0)) ? __maia_logical_tmp428 : (((__maia_logical_tmp425 != 0)) ? !((int)(maia_closure_call_i32_1__pvi((void*)(isGenericNameType), (int)(maia_runtime_value_get_property__pvpv((void*)(effectivePattern), (void*)"type"))))) : __maia_logical_tmp425))) {
                     {
                       bestPattern = effectivePattern;
                       bestMatch = effectiveMatch;
@@ -28006,8 +26969,8 @@ double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
               }
             }
           }
-          void* __maia_logical_tmp347 = (void*)(bestMatch);
-          if ((((__maia_logical_tmp347 != 0)) ? __maia_logical_tmp347 : windowSize >= remainingLen)) {
+          void* __maia_logical_tmp429 = (void*)(bestMatch);
+          if ((((__maia_logical_tmp429 != 0)) ? __maia_logical_tmp429 : windowSize >= remainingLen)) {
             {
               break;
             }
@@ -28016,8 +26979,8 @@ double __maia_logical_tmp327 = (double)(self->templateDepth > 0);
           windowSize = ((nextWindowSize < remainingLen) ? (nextWindowSize) : (remainingLen));
         }
       }
-double __maia_logical_tmp348 = (double)(self->charClassDepth > 0);
-      if ((((__maia_logical_tmp348 != 0)) ? maia_runtime_value_length__pv((void*)(candidates)) > 0 : __maia_logical_tmp348)) {
+double __maia_logical_tmp430 = (double)(self->charClassDepth > 0);
+      if ((((__maia_logical_tmp430 != 0)) ? maia_runtime_value_length__pv((void*)(candidates)) > 0 : __maia_logical_tmp430)) {
         {
           void* __maia_arr_builder_tmp275 = maia_arr_builder_begin();
           void* __maia_arr_builder_tmp276 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp275, (long)("CharCodeRange"));
@@ -28059,8 +27022,8 @@ double __maia_logical_tmp348 = (double)(self->charClassDepth > 0);
           }
         }
       }
-      double __maia_logical_tmp349 = (double)(maia_runtime_value_length__pv((void*)(candidates)) > 0);
-      if ((((__maia_logical_tmp349 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\s", "")), (const char*)(__maia_str_slice((const char*)(self->input), (int)(self->position), (int)(self->position + 1), 1))) : __maia_logical_tmp349)) {
+      double __maia_logical_tmp431 = (double)(maia_runtime_value_length__pv((void*)(candidates)) > 0);
+      if ((((__maia_logical_tmp431 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\s", "")), (const char*)(__maia_str_slice((const char*)(self->input), (int)(self->position), (int)(self->position + 1), 1))) : __maia_logical_tmp431)) {
         {
           const void* skipCandidates = maia_array_filter__pvpv((void*)(candidates), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 5, 1, 0, 0)));
           if (maia_runtime_value_length__pv((void*)(skipCandidates)) > 0) {
@@ -28098,31 +27061,31 @@ double __maia_logical_tmp348 = (double)(self->charClassDepth > 0);
       }
       if (!((int)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"skip")))) {
         {
-          const void* matchedToken = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), (char*)"value", (long)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))), (char*)"start", (long)(self->position), (char*)"end", (long)(self->position + maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))))));
+          const int matchedToken = maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), (char*)"value", (long)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))), (char*)"start", (long)((int)(base + self->position) | (int)(0)), (char*)"end", (long)((int)(base + self->position + maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))))) | (int)(0)));
           maia_array_push__pvl((void*)(self->tokens), (long)(matchedToken));
-          double __maia_logical_tmp350 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__5B_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__5B_"))) == 0));
-          if ((((__maia_logical_tmp350 != 0)) ? __maia_logical_tmp350 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__5B__5E_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__5B__5E_"))) == 0))) {
+          double __maia_logical_tmp432 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__5B_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__5B_"))) == 0));
+          if ((((__maia_logical_tmp432 != 0)) ? __maia_logical_tmp432 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__5B__5E_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__5B__5E_"))) == 0))) {
             {
               self->charClassDepth++;
             }
           }
           else {
-            double __maia_logical_tmp351 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__5D_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__5D_"))) == 0));
-            if ((((__maia_logical_tmp351 != 0)) ? self->charClassDepth > 0 : __maia_logical_tmp351)) {
+            double __maia_logical_tmp433 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__5D_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__5D_"))) == 0));
+            if ((((__maia_logical_tmp433 != 0)) ? self->charClassDepth > 0 : __maia_logical_tmp433)) {
               {
                 self->charClassDepth--;
               }
             }
             else {
-              double __maia_logical_tmp352 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__7B_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__7B_"))) == 0));
-              if ((((__maia_logical_tmp352 != 0)) ? self->templateDepth > 0 : __maia_logical_tmp352)) {
+              double __maia_logical_tmp434 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__7B_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__7B_"))) == 0));
+              if ((((__maia_logical_tmp434 != 0)) ? self->templateDepth > 0 : __maia_logical_tmp434)) {
                 {
                   Lexer_meth_incrementTemplateBraceDepth__pv(self);
                 }
               }
               else {
-                double __maia_logical_tmp353 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) == 0));
-                if ((((__maia_logical_tmp353 != 0)) ? self->templateDepth > 0 : __maia_logical_tmp353)) {
+                double __maia_logical_tmp435 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(bestPattern), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("TOKEN__7D_"))) == 0));
+                if ((((__maia_logical_tmp435 != 0)) ? self->templateDepth > 0 : __maia_logical_tmp435)) {
                   {
                     Lexer_meth_decrementTemplateBraceDepth__pv(self);
                   }
@@ -28147,16 +27110,19 @@ double __maia_logical_tmp348 = (double)(self->charClassDepth > 0);
         }
       }
       self->position += maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(bestMatch), (int)(0))));
+      pos = (int)(self->position) | (int)(0);
     }
   }
   if (__exc_active()) {
     return 0;
   }
-  (void)maia_array_push__pvl((void*)(self->tokens), (long)(maia_obj_literal4__pvlpvlpvlpvl((char*)"type", (long)("EOF"), (char*)"value", (long)(""), (char*)"start", (long)(self->position), (char*)"end", (long)(self->position))));
-  if (__exc_active()) {
-    return 0;
+  self->input = origInput;
+  return 0;
   }
-  return (int)(self->tokens);
+  }
+  }
+  }
+  }
 }
 
 void Parser_ctor_init__pvii(Parser* self, int input, int eventHandler) {
@@ -28192,11 +27158,11 @@ void Parser_ctor_init__pvii(Parser* self, int input, int eventHandler) {
     return;
   }
   {
-  void* __maia_logical_tmp354 = (void*)(!((int)(eventHandler)));
+  void* __maia_logical_tmp436 = (void*)(!((int)(eventHandler)));
   if (__exc_active()) {
     return;
   }
-  self->_canMemoSuccess = (((__maia_logical_tmp354 != 0)) ? __maia_logical_tmp354 : ((unsigned long)((const char*)(long)(maia_typeof__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(eventHandler), (void*)"appendNode"))))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("function"))) >= 1024 && strcmp((const char*)(long)(maia_typeof__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(eventHandler), (void*)"appendNode")))), maia_console_to_cstr_string__pv((const char*)("function"))) == 0));
+  self->_canMemoSuccess = (((__maia_logical_tmp436 != 0)) ? __maia_logical_tmp436 : ((unsigned long)((const char*)(long)(maia_typeof__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(eventHandler), (void*)"appendNode"))))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("function"))) >= 1024 && strcmp((const char*)(long)(maia_typeof__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(eventHandler), (void*)"appendNode")))), maia_console_to_cstr_string__pv((const char*)("function"))) == 0));
   if (__exc_active()) {
     return;
   }
@@ -28217,16 +27183,16 @@ int Parser_meth_consume__pvi(Parser* self, int expectedType) {
     return 0;
   }
   {
-  void* __maia_logical_tmp355 = (void*)(!((int)(token)));
+  void* __maia_logical_tmp437 = (void*)(!((int)(token)));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp355 != 0)) ? __maia_logical_tmp355 : (!maia_js_strict_eq__ll((long)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")), (long)(expectedType))))) {
+  if ((((__maia_logical_tmp437 != 0)) ? __maia_logical_tmp437 : (!maia_js_strict_eq__ll((long)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")), (long)(expectedType))))) {
     {
       const void* errObj = maia_obj_literal3__pvlpvlpvl((char*)"expected", (long)(expectedType), (char*)"found", (long)(((token) ? (maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")) : ("EOF"))), (char*)"position", (long)(self->position));
       self->_lastError = errObj;
-      double __maia_logical_tmp356 = (double)(maia_runtime_value_length__pv((void*)(self->errors)) == 0);
-      if ((((__maia_logical_tmp356 != 0)) ? __maia_logical_tmp356 : self->position >= maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(self->errors), (int)(maia_runtime_value_length__pv((void*)(self->errors)) - 1))), (void*)"position"))) {
+      double __maia_logical_tmp438 = (double)(maia_runtime_value_length__pv((void*)(self->errors)) == 0);
+      if ((((__maia_logical_tmp438 != 0)) ? __maia_logical_tmp438 : self->position >= maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(self->errors), (int)(maia_runtime_value_length__pv((void*)(self->errors)) - 1))), (void*)"position"))) {
         {
           (maia_runtime_value_set_property__pvpvl((void*)(self->errors), "length", (long)(0)), 0);
           maia_array_push__pvl((void*)(self->errors), (long)(errObj));
@@ -28239,11 +27205,11 @@ int Parser_meth_consume__pvi(Parser* self, int expectedType) {
     return 0;
   }
   {
-  void* __maia_logical_tmp357 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp439 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp357 != 0)) ? 1 : __maia_logical_tmp357)) {
+  if ((((__maia_logical_tmp439 != 0)) ? 1 : __maia_logical_tmp439)) {
     {
       ptcTerminal__pviipv(self->eventHandler, expectedType, maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value"), self->position);
     }
@@ -28263,14 +27229,14 @@ int Parser_meth_match__pvi(Parser* self, int expectedType) {
     return 0;
   }
   {
-  void* __maia_logical_tmp358 = (void*)(token);
+  void* __maia_logical_tmp440 = (void*)(token);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp358 != 0)) ? maia_js_strict_eq__ll((long)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")), (long)(expectedType)) : __maia_logical_tmp358)) {
+  if ((((__maia_logical_tmp440 != 0)) ? maia_js_strict_eq__ll((long)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")), (long)(expectedType)) : __maia_logical_tmp440)) {
     {
-      void* __maia_logical_tmp359 = (void*)(self->eventHandler);
-      if ((((__maia_logical_tmp359 != 0)) ? 1 : __maia_logical_tmp359)) {
+      void* __maia_logical_tmp441 = (void*)(self->eventHandler);
+      if ((((__maia_logical_tmp441 != 0)) ? 1 : __maia_logical_tmp441)) {
         {
           ptcTerminal__pviipv(self->eventHandler, expectedType, maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value"), self->position);
         }
@@ -28292,11 +27258,11 @@ int Parser_meth_consumeContextual__pvi(Parser* self, int expectedType) {
     return 0;
   }
   {
-  void* __maia_logical_tmp360 = (void*)(token);
+  void* __maia_logical_tmp442 = (void*)(token);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp360 != 0)) ? maia_js_strict_eq__ll((long)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")), (long)(expectedType)) : __maia_logical_tmp360)) {
+  if ((((__maia_logical_tmp442 != 0)) ? maia_js_strict_eq__ll((long)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")), (long)(expectedType)) : __maia_logical_tmp442)) {
     {
       return (int)(Parser_meth_consume__pvi(self, expectedType));
     }
@@ -28334,36 +27300,36 @@ int Parser_meth_consumeContextual__pvi(Parser* self, int expectedType) {
     return 0;
   }
   {
-  void* __maia_logical_tmp361 = (void*)(pattern);
+  void* __maia_logical_tmp443 = (void*)(pattern);
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp362 = (void*)(pattern);
+  void* __maia_logical_tmp444 = (void*)(pattern);
   if (__exc_active()) {
     return 0;
   }
   {
-  const void* match = (((((__maia_logical_tmp362 != 0)) ? token : __maia_logical_tmp362)) ? (__maiaregex__match((const char*)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value")), (void*)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"regex")))) : (0));
+  const void* match = (((((__maia_logical_tmp444 != 0)) ? token : __maia_logical_tmp444)) ? (__maiaregex__match((const char*)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value")), (void*)(maia_runtime_value_get_property__pvpv((void*)(pattern), (void*)"regex")))) : (0));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp363 = (void*)(!((int)(match)));
+  void* __maia_logical_tmp445 = (void*)(!((int)(match)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp364 = (void*)((((__maia_logical_tmp363 != 0)) ? __maia_logical_tmp363 : maia_runtime_value_get_property__pvpv((void*)(match), (void*)"index") != 0));
+  void* __maia_logical_tmp446 = (void*)((((__maia_logical_tmp445 != 0)) ? __maia_logical_tmp445 : maia_runtime_value_get_property__pvpv((void*)(match), (void*)"index") != 0));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp364 != 0)) ? __maia_logical_tmp364 : maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(0)))) != maia_runtime_value_length__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value"))))) {
+  if ((((__maia_logical_tmp446 != 0)) ? __maia_logical_tmp446 : maia_runtime_value_length__pv((void*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(0)))) != maia_runtime_value_length__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value"))))) {
     {
       const void* errObj = maia_obj_literal3__pvlpvlpvl((char*)"expected", (long)(expectedType), (char*)"found", (long)(((token) ? (maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type")) : ("EOF"))), (char*)"position", (long)(self->position));
       self->_lastError = errObj;
-      double __maia_logical_tmp365 = (double)(maia_runtime_value_length__pv((void*)(self->errors)) == 0);
-      if ((((__maia_logical_tmp365 != 0)) ? __maia_logical_tmp365 : self->position >= maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(self->errors), (int)(maia_runtime_value_length__pv((void*)(self->errors)) - 1))), (void*)"position"))) {
+      double __maia_logical_tmp447 = (double)(maia_runtime_value_length__pv((void*)(self->errors)) == 0);
+      if ((((__maia_logical_tmp447 != 0)) ? __maia_logical_tmp447 : self->position >= maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(self->errors), (int)(maia_runtime_value_length__pv((void*)(self->errors)) - 1))), (void*)"position"))) {
         {
           (maia_runtime_value_set_property__pvpvl((void*)(self->errors), "length", (long)(0)), 0);
           maia_array_push__pvl((void*)(self->errors), (long)(errObj));
@@ -28376,11 +27342,11 @@ int Parser_meth_consumeContextual__pvi(Parser* self, int expectedType) {
     return 0;
   }
   {
-  void* __maia_logical_tmp366 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp448 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp366 != 0)) ? 1 : __maia_logical_tmp366)) {
+  if ((((__maia_logical_tmp448 != 0)) ? 1 : __maia_logical_tmp448)) {
     {
       ptcTerminal__pviipv(self->eventHandler, maia_runtime_value_get_property__pvpv((void*)(token), (void*)"type"), maia_runtime_value_get_property__pvpv((void*)(token), (void*)"value"), self->position);
     }
@@ -28405,11 +27371,11 @@ int Parser_meth_consumeContextual__pvi(Parser* self, int expectedType) {
 }
 
 int Parser_meth_markEventState__pv(Parser* self) {
-  void* __maia_logical_tmp367 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp449 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp367 != 0)) ? 1 : __maia_logical_tmp367)) {
+  if ((((__maia_logical_tmp449 != 0)) ? 1 : __maia_logical_tmp449)) {
     {
       return (int)(ptcCheckpoint__pv(self->eventHandler));
     }
@@ -28421,16 +27387,16 @@ int Parser_meth_markEventState__pv(Parser* self) {
 }
 
 int Parser_meth_restoreEventState__pvi(Parser* self, int mark) {
-  double __maia_logical_tmp368 = (double)(((mark) != 0));
+  double __maia_logical_tmp450 = (double)(((mark) != 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp369 = (void*)((((__maia_logical_tmp368 != 0)) ? self->eventHandler : __maia_logical_tmp368));
+  void* __maia_logical_tmp451 = (void*)((((__maia_logical_tmp450 != 0)) ? self->eventHandler : __maia_logical_tmp450));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp369 != 0)) ? 1 : __maia_logical_tmp369)) {
+  if ((((__maia_logical_tmp451 != 0)) ? 1 : __maia_logical_tmp451)) {
     {
       ptcRestore__pvi(self->eventHandler, mark);
     }
@@ -28491,9 +27457,9 @@ int Parser_meth_getErrorMessage__pv(Parser* self) {
 int Parser_meth_parse__pv(Parser* self) {
   if (!((int)(Parser_meth_parsewat__pv(self)))) {
     {
-      void* __maia_logical_tmp370 = (void*)(self->_lastError);
-      void* __maia_logical_tmp371 = (void*)(self->_lastError);
-      const void* err = (((__maia_logical_tmp371 != 0)) ? __maia_logical_tmp371 : maia_runtime_value_get_index__pvi((void*)(self->errors), (int)(maia_runtime_value_length__pv((void*)(self->errors)) - 1)));
+      void* __maia_logical_tmp452 = (void*)(self->_lastError);
+      void* __maia_logical_tmp453 = (void*)(self->_lastError);
+      const void* err = (((__maia_logical_tmp453 != 0)) ? __maia_logical_tmp453 : maia_runtime_value_get_index__pvi((void*)(self->errors), (int)(maia_runtime_value_length__pv((void*)(self->errors)) - 1)));
       const char* __maia_tpl_78 = maia_console_to_cstr_ptr__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(err), (void*)"expected")));
       const char* __maia_tpl_79 = maia_console_to_cstr_ptr__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(err), (void*)"found")));
       const char* __maia_tpl_80 = maia_console_concat2__pvpv("Expected '", __maia_tpl_78);
@@ -28512,11 +27478,11 @@ int Parser_meth_parse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp372 = (void*)(!((int)(next)));
+  void* __maia_logical_tmp454 = (void*)(!((int)(next)));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp372 != 0)) ? self->position == maia_runtime_value_length__pv((void*)(self->tokens)) : __maia_logical_tmp372)) {
+  if ((((__maia_logical_tmp454 != 0)) ? self->position == maia_runtime_value_length__pv((void*)(self->tokens)) : __maia_logical_tmp454)) {
     {
       return (int)(0);
     }
@@ -28525,11 +27491,11 @@ int Parser_meth_parse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp373 = (void*)(!((int)(next)));
+  void* __maia_logical_tmp455 = (void*)(!((int)(next)));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp373 != 0)) ? __maia_logical_tmp373 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(next), (void*)"type"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("EOF"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(next), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("EOF"))) != 0))) {
+  if ((((__maia_logical_tmp455 != 0)) ? __maia_logical_tmp455 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(next), (void*)"type"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("EOF"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(next), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("EOF"))) != 0))) {
     {
       const char* __maia_tpl_84 = ((next) ? (maia_runtime_value_get_property__pvpv((void*)(next), (void*)"type")) : ("EOF(consumed)"));
       const char* __maia_tpl_85 = maia_console_concat2__pvpv("Unexpected token at end: ", __maia_tpl_84);
@@ -28567,8 +27533,8 @@ int Parser_meth_parsewat__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp374 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp374 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp374)) {
+          void* __maia_logical_tmp456 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp456 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp456)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -28582,11 +27548,11 @@ int Parser_meth_parsewat__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp375 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp457 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp375 != 0)) ? 1 : __maia_logical_tmp375)) {
+  if ((((__maia_logical_tmp457 != 0)) ? 1 : __maia_logical_tmp457)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "wat", self->position);
     }
@@ -28614,14 +27580,14 @@ int Parser_meth_parsewat__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp376 = (void*)(__ok);
-      if ((((__maia_logical_tmp376 != 0)) ? 1 : __maia_logical_tmp376)) {
+      void* __maia_logical_tmp458 = (void*)(__ok);
+      if ((((__maia_logical_tmp458 != 0)) ? 1 : __maia_logical_tmp458)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "wat", self->position);
         }
       }
-      void* __maia_logical_tmp377 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp377 != 0)) ? 1 : __maia_logical_tmp377)) {
+      void* __maia_logical_tmp459 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp459 != 0)) ? 1 : __maia_logical_tmp459)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "wat", self->position);
         }
@@ -28632,11 +27598,11 @@ int Parser_meth_parsewat__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp378 = (void*)(__ok);
+  void* __maia_logical_tmp460 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp378 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp378)) {
+  if ((((__maia_logical_tmp460 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp460)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -28690,8 +27656,8 @@ int Parser_meth_parsewatBody__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp379 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp379 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp379)) {
+          void* __maia_logical_tmp461 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp461 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp461)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -28705,11 +27671,11 @@ int Parser_meth_parsewatBody__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp380 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp462 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp380 != 0)) ? 1 : __maia_logical_tmp380)) {
+  if ((((__maia_logical_tmp462 != 0)) ? 1 : __maia_logical_tmp462)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "watBody", self->position);
     }
@@ -28737,14 +27703,14 @@ int Parser_meth_parsewatBody__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp381 = (void*)(__ok);
-      if ((((__maia_logical_tmp381 != 0)) ? 1 : __maia_logical_tmp381)) {
+      void* __maia_logical_tmp463 = (void*)(__ok);
+      if ((((__maia_logical_tmp463 != 0)) ? 1 : __maia_logical_tmp463)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "watBody", self->position);
         }
       }
-      void* __maia_logical_tmp382 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp382 != 0)) ? 1 : __maia_logical_tmp382)) {
+      void* __maia_logical_tmp464 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp464 != 0)) ? 1 : __maia_logical_tmp464)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "watBody", self->position);
         }
@@ -28755,11 +27721,11 @@ int Parser_meth_parsewatBody__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp383 = (void*)(__ok);
+  void* __maia_logical_tmp465 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp383 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp383)) {
+  if ((((__maia_logical_tmp465 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp465)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -28865,8 +27831,8 @@ int Parser_meth_parsemodule__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp384 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp384 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp384)) {
+          void* __maia_logical_tmp466 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp466 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp466)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -28880,11 +27846,11 @@ int Parser_meth_parsemodule__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp385 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp467 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp385 != 0)) ? 1 : __maia_logical_tmp385)) {
+  if ((((__maia_logical_tmp467 != 0)) ? 1 : __maia_logical_tmp467)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "module", self->position);
     }
@@ -28912,14 +27878,14 @@ int Parser_meth_parsemodule__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp386 = (void*)(__ok);
-      if ((((__maia_logical_tmp386 != 0)) ? 1 : __maia_logical_tmp386)) {
+      void* __maia_logical_tmp468 = (void*)(__ok);
+      if ((((__maia_logical_tmp468 != 0)) ? 1 : __maia_logical_tmp468)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "module", self->position);
         }
       }
-      void* __maia_logical_tmp387 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp387 != 0)) ? 1 : __maia_logical_tmp387)) {
+      void* __maia_logical_tmp469 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp469 != 0)) ? 1 : __maia_logical_tmp469)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "module", self->position);
         }
@@ -28930,11 +27896,11 @@ int Parser_meth_parsemodule__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp388 = (void*)(__ok);
+  void* __maia_logical_tmp470 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp388 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp388)) {
+  if ((((__maia_logical_tmp470 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp470)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -29032,8 +27998,8 @@ int Parser_meth_parsemoduleField__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp389 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp389 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp389)) {
+          void* __maia_logical_tmp471 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp471 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp471)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -29047,11 +28013,11 @@ int Parser_meth_parsemoduleField__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp390 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp472 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp390 != 0)) ? 1 : __maia_logical_tmp390)) {
+  if ((((__maia_logical_tmp472 != 0)) ? 1 : __maia_logical_tmp472)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "moduleField", self->position);
     }
@@ -29079,14 +28045,14 @@ int Parser_meth_parsemoduleField__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp391 = (void*)(__ok);
-      if ((((__maia_logical_tmp391 != 0)) ? 1 : __maia_logical_tmp391)) {
+      void* __maia_logical_tmp473 = (void*)(__ok);
+      if ((((__maia_logical_tmp473 != 0)) ? 1 : __maia_logical_tmp473)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "moduleField", self->position);
         }
       }
-      void* __maia_logical_tmp392 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp392 != 0)) ? 1 : __maia_logical_tmp392)) {
+      void* __maia_logical_tmp474 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp474 != 0)) ? 1 : __maia_logical_tmp474)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "moduleField", self->position);
         }
@@ -29097,11 +28063,11 @@ int Parser_meth_parsemoduleField__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp393 = (void*)(__ok);
+  void* __maia_logical_tmp475 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp393 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp393)) {
+  if ((((__maia_logical_tmp475 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp475)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -29457,8 +28423,8 @@ int Parser_meth_parsetypeDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp394 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp394 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp394)) {
+          void* __maia_logical_tmp476 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp476 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp476)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -29472,11 +28438,11 @@ int Parser_meth_parsetypeDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp395 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp477 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp395 != 0)) ? 1 : __maia_logical_tmp395)) {
+  if ((((__maia_logical_tmp477 != 0)) ? 1 : __maia_logical_tmp477)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "typeDef", self->position);
     }
@@ -29504,14 +28470,14 @@ int Parser_meth_parsetypeDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp396 = (void*)(__ok);
-      if ((((__maia_logical_tmp396 != 0)) ? 1 : __maia_logical_tmp396)) {
+      void* __maia_logical_tmp478 = (void*)(__ok);
+      if ((((__maia_logical_tmp478 != 0)) ? 1 : __maia_logical_tmp478)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "typeDef", self->position);
         }
       }
-      void* __maia_logical_tmp397 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp397 != 0)) ? 1 : __maia_logical_tmp397)) {
+      void* __maia_logical_tmp479 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp479 != 0)) ? 1 : __maia_logical_tmp479)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "typeDef", self->position);
         }
@@ -29522,11 +28488,11 @@ int Parser_meth_parsetypeDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp398 = (void*)(__ok);
+  void* __maia_logical_tmp480 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp398 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp398)) {
+  if ((((__maia_logical_tmp480 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp480)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -29612,8 +28578,8 @@ int Parser_meth_parserecDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp399 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp399 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp399)) {
+          void* __maia_logical_tmp481 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp481 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp481)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -29627,11 +28593,11 @@ int Parser_meth_parserecDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp400 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp482 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp400 != 0)) ? 1 : __maia_logical_tmp400)) {
+  if ((((__maia_logical_tmp482 != 0)) ? 1 : __maia_logical_tmp482)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "recDef", self->position);
     }
@@ -29659,14 +28625,14 @@ int Parser_meth_parserecDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp401 = (void*)(__ok);
-      if ((((__maia_logical_tmp401 != 0)) ? 1 : __maia_logical_tmp401)) {
+      void* __maia_logical_tmp483 = (void*)(__ok);
+      if ((((__maia_logical_tmp483 != 0)) ? 1 : __maia_logical_tmp483)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "recDef", self->position);
         }
       }
-      void* __maia_logical_tmp402 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp402 != 0)) ? 1 : __maia_logical_tmp402)) {
+      void* __maia_logical_tmp484 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp484 != 0)) ? 1 : __maia_logical_tmp484)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "recDef", self->position);
         }
@@ -29677,11 +28643,11 @@ int Parser_meth_parserecDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp403 = (void*)(__ok);
+  void* __maia_logical_tmp485 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp403 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp403)) {
+  if ((((__maia_logical_tmp485 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp485)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -29767,8 +28733,8 @@ int Parser_meth_parserectype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp404 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp404 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp404)) {
+          void* __maia_logical_tmp486 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp486 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp486)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -29782,11 +28748,11 @@ int Parser_meth_parserectype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp405 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp487 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp405 != 0)) ? 1 : __maia_logical_tmp405)) {
+  if ((((__maia_logical_tmp487 != 0)) ? 1 : __maia_logical_tmp487)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "rectype", self->position);
     }
@@ -29814,14 +28780,14 @@ int Parser_meth_parserectype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp406 = (void*)(__ok);
-      if ((((__maia_logical_tmp406 != 0)) ? 1 : __maia_logical_tmp406)) {
+      void* __maia_logical_tmp488 = (void*)(__ok);
+      if ((((__maia_logical_tmp488 != 0)) ? 1 : __maia_logical_tmp488)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "rectype", self->position);
         }
       }
-      void* __maia_logical_tmp407 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp407 != 0)) ? 1 : __maia_logical_tmp407)) {
+      void* __maia_logical_tmp489 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp489 != 0)) ? 1 : __maia_logical_tmp489)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "rectype", self->position);
         }
@@ -29832,11 +28798,11 @@ int Parser_meth_parserectype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp408 = (void*)(__ok);
+  void* __maia_logical_tmp490 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp408 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp408)) {
+  if ((((__maia_logical_tmp490 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp490)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -29989,8 +28955,8 @@ int Parser_meth_parsesubtype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp409 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp409 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp409)) {
+          void* __maia_logical_tmp491 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp491 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp491)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -30004,11 +28970,11 @@ int Parser_meth_parsesubtype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp410 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp492 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp410 != 0)) ? 1 : __maia_logical_tmp410)) {
+  if ((((__maia_logical_tmp492 != 0)) ? 1 : __maia_logical_tmp492)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "subtype", self->position);
     }
@@ -30036,14 +29002,14 @@ int Parser_meth_parsesubtype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp411 = (void*)(__ok);
-      if ((((__maia_logical_tmp411 != 0)) ? 1 : __maia_logical_tmp411)) {
+      void* __maia_logical_tmp493 = (void*)(__ok);
+      if ((((__maia_logical_tmp493 != 0)) ? 1 : __maia_logical_tmp493)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "subtype", self->position);
         }
       }
-      void* __maia_logical_tmp412 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp412 != 0)) ? 1 : __maia_logical_tmp412)) {
+      void* __maia_logical_tmp494 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp494 != 0)) ? 1 : __maia_logical_tmp494)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "subtype", self->position);
         }
@@ -30054,11 +29020,11 @@ int Parser_meth_parsesubtype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp413 = (void*)(__ok);
+  void* __maia_logical_tmp495 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp413 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp413)) {
+  if ((((__maia_logical_tmp495 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp495)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -30225,8 +29191,8 @@ int Parser_meth_parsefinal__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp414 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp414 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp414)) {
+          void* __maia_logical_tmp496 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp496 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp496)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -30240,11 +29206,11 @@ int Parser_meth_parsefinal__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp415 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp497 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp415 != 0)) ? 1 : __maia_logical_tmp415)) {
+  if ((((__maia_logical_tmp497 != 0)) ? 1 : __maia_logical_tmp497)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "final", self->position);
     }
@@ -30272,14 +29238,14 @@ int Parser_meth_parsefinal__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp416 = (void*)(__ok);
-      if ((((__maia_logical_tmp416 != 0)) ? 1 : __maia_logical_tmp416)) {
+      void* __maia_logical_tmp498 = (void*)(__ok);
+      if ((((__maia_logical_tmp498 != 0)) ? 1 : __maia_logical_tmp498)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "final", self->position);
         }
       }
-      void* __maia_logical_tmp417 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp417 != 0)) ? 1 : __maia_logical_tmp417)) {
+      void* __maia_logical_tmp499 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp499 != 0)) ? 1 : __maia_logical_tmp499)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "final", self->position);
         }
@@ -30290,11 +29256,11 @@ int Parser_meth_parsefinal__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp418 = (void*)(__ok);
+  void* __maia_logical_tmp500 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp418 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp418)) {
+  if ((((__maia_logical_tmp500 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp500)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -30348,8 +29314,8 @@ int Parser_meth_parsesupertype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp419 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp419 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp419)) {
+          void* __maia_logical_tmp501 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp501 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp501)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -30363,11 +29329,11 @@ int Parser_meth_parsesupertype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp420 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp502 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp420 != 0)) ? 1 : __maia_logical_tmp420)) {
+  if ((((__maia_logical_tmp502 != 0)) ? 1 : __maia_logical_tmp502)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "supertype", self->position);
     }
@@ -30395,14 +29361,14 @@ int Parser_meth_parsesupertype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp421 = (void*)(__ok);
-      if ((((__maia_logical_tmp421 != 0)) ? 1 : __maia_logical_tmp421)) {
+      void* __maia_logical_tmp503 = (void*)(__ok);
+      if ((((__maia_logical_tmp503 != 0)) ? 1 : __maia_logical_tmp503)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "supertype", self->position);
         }
       }
-      void* __maia_logical_tmp422 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp422 != 0)) ? 1 : __maia_logical_tmp422)) {
+      void* __maia_logical_tmp504 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp504 != 0)) ? 1 : __maia_logical_tmp504)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "supertype", self->position);
         }
@@ -30413,11 +29379,11 @@ int Parser_meth_parsesupertype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp423 = (void*)(__ok);
+  void* __maia_logical_tmp505 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp423 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp423)) {
+  if ((((__maia_logical_tmp505 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp505)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -30523,8 +29489,8 @@ int Parser_meth_parsecomptype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp424 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp424 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp424)) {
+          void* __maia_logical_tmp506 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp506 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp506)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -30538,11 +29504,11 @@ int Parser_meth_parsecomptype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp425 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp507 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp425 != 0)) ? 1 : __maia_logical_tmp425)) {
+  if ((((__maia_logical_tmp507 != 0)) ? 1 : __maia_logical_tmp507)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "comptype", self->position);
     }
@@ -30570,14 +29536,14 @@ int Parser_meth_parsecomptype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp426 = (void*)(__ok);
-      if ((((__maia_logical_tmp426 != 0)) ? 1 : __maia_logical_tmp426)) {
+      void* __maia_logical_tmp508 = (void*)(__ok);
+      if ((((__maia_logical_tmp508 != 0)) ? 1 : __maia_logical_tmp508)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "comptype", self->position);
         }
       }
-      void* __maia_logical_tmp427 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp427 != 0)) ? 1 : __maia_logical_tmp427)) {
+      void* __maia_logical_tmp509 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp509 != 0)) ? 1 : __maia_logical_tmp509)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "comptype", self->position);
         }
@@ -30588,11 +29554,11 @@ int Parser_meth_parsecomptype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp428 = (void*)(__ok);
+  void* __maia_logical_tmp510 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp428 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp428)) {
+  if ((((__maia_logical_tmp510 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp510)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -30723,8 +29689,8 @@ int Parser_meth_parsefuncType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp429 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp429 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp429)) {
+          void* __maia_logical_tmp511 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp511 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp511)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -30738,11 +29704,11 @@ int Parser_meth_parsefuncType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp430 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp512 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp430 != 0)) ? 1 : __maia_logical_tmp430)) {
+  if ((((__maia_logical_tmp512 != 0)) ? 1 : __maia_logical_tmp512)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "funcType", self->position);
     }
@@ -30770,14 +29736,14 @@ int Parser_meth_parsefuncType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp431 = (void*)(__ok);
-      if ((((__maia_logical_tmp431 != 0)) ? 1 : __maia_logical_tmp431)) {
+      void* __maia_logical_tmp513 = (void*)(__ok);
+      if ((((__maia_logical_tmp513 != 0)) ? 1 : __maia_logical_tmp513)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "funcType", self->position);
         }
       }
-      void* __maia_logical_tmp432 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp432 != 0)) ? 1 : __maia_logical_tmp432)) {
+      void* __maia_logical_tmp514 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp514 != 0)) ? 1 : __maia_logical_tmp514)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "funcType", self->position);
         }
@@ -30788,11 +29754,11 @@ int Parser_meth_parsefuncType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp433 = (void*)(__ok);
+  void* __maia_logical_tmp515 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp433 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp433)) {
+  if ((((__maia_logical_tmp515 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp515)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -30894,8 +29860,8 @@ int Parser_meth_parsestructType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp434 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp434 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp434)) {
+          void* __maia_logical_tmp516 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp516 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp516)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -30909,11 +29875,11 @@ int Parser_meth_parsestructType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp435 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp517 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp435 != 0)) ? 1 : __maia_logical_tmp435)) {
+  if ((((__maia_logical_tmp517 != 0)) ? 1 : __maia_logical_tmp517)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "structType", self->position);
     }
@@ -30941,14 +29907,14 @@ int Parser_meth_parsestructType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp436 = (void*)(__ok);
-      if ((((__maia_logical_tmp436 != 0)) ? 1 : __maia_logical_tmp436)) {
+      void* __maia_logical_tmp518 = (void*)(__ok);
+      if ((((__maia_logical_tmp518 != 0)) ? 1 : __maia_logical_tmp518)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "structType", self->position);
         }
       }
-      void* __maia_logical_tmp437 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp437 != 0)) ? 1 : __maia_logical_tmp437)) {
+      void* __maia_logical_tmp519 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp519 != 0)) ? 1 : __maia_logical_tmp519)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "structType", self->position);
         }
@@ -30959,11 +29925,11 @@ int Parser_meth_parsestructType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp438 = (void*)(__ok);
+  void* __maia_logical_tmp520 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp438 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp438)) {
+  if ((((__maia_logical_tmp520 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp520)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -31049,8 +30015,8 @@ int Parser_meth_parsearrayType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp439 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp439 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp439)) {
+          void* __maia_logical_tmp521 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp521 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp521)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -31064,11 +30030,11 @@ int Parser_meth_parsearrayType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp440 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp522 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp440 != 0)) ? 1 : __maia_logical_tmp440)) {
+  if ((((__maia_logical_tmp522 != 0)) ? 1 : __maia_logical_tmp522)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "arrayType", self->position);
     }
@@ -31096,14 +30062,14 @@ int Parser_meth_parsearrayType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp441 = (void*)(__ok);
-      if ((((__maia_logical_tmp441 != 0)) ? 1 : __maia_logical_tmp441)) {
+      void* __maia_logical_tmp523 = (void*)(__ok);
+      if ((((__maia_logical_tmp523 != 0)) ? 1 : __maia_logical_tmp523)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "arrayType", self->position);
         }
       }
-      void* __maia_logical_tmp442 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp442 != 0)) ? 1 : __maia_logical_tmp442)) {
+      void* __maia_logical_tmp524 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp524 != 0)) ? 1 : __maia_logical_tmp524)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "arrayType", self->position);
         }
@@ -31114,11 +30080,11 @@ int Parser_meth_parsearrayType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp443 = (void*)(__ok);
+  void* __maia_logical_tmp525 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp443 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp443)) {
+  if ((((__maia_logical_tmp525 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp525)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -31249,8 +30215,8 @@ int Parser_meth_parsefieldDecl__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp444 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp444 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp444)) {
+          void* __maia_logical_tmp526 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp526 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp526)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -31264,11 +30230,11 @@ int Parser_meth_parsefieldDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp445 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp527 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp445 != 0)) ? 1 : __maia_logical_tmp445)) {
+  if ((((__maia_logical_tmp527 != 0)) ? 1 : __maia_logical_tmp527)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "fieldDecl", self->position);
     }
@@ -31296,14 +30262,14 @@ int Parser_meth_parsefieldDecl__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp446 = (void*)(__ok);
-      if ((((__maia_logical_tmp446 != 0)) ? 1 : __maia_logical_tmp446)) {
+      void* __maia_logical_tmp528 = (void*)(__ok);
+      if ((((__maia_logical_tmp528 != 0)) ? 1 : __maia_logical_tmp528)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "fieldDecl", self->position);
         }
       }
-      void* __maia_logical_tmp447 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp447 != 0)) ? 1 : __maia_logical_tmp447)) {
+      void* __maia_logical_tmp529 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp529 != 0)) ? 1 : __maia_logical_tmp529)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "fieldDecl", self->position);
         }
@@ -31314,11 +30280,11 @@ int Parser_meth_parsefieldDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp448 = (void*)(__ok);
+  void* __maia_logical_tmp530 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp448 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp448)) {
+  if ((((__maia_logical_tmp530 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp530)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -31404,8 +30370,8 @@ int Parser_meth_parsefieldType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp449 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp449 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp449)) {
+          void* __maia_logical_tmp531 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp531 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp531)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -31419,11 +30385,11 @@ int Parser_meth_parsefieldType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp450 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp532 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp450 != 0)) ? 1 : __maia_logical_tmp450)) {
+  if ((((__maia_logical_tmp532 != 0)) ? 1 : __maia_logical_tmp532)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "fieldType", self->position);
     }
@@ -31451,14 +30417,14 @@ int Parser_meth_parsefieldType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp451 = (void*)(__ok);
-      if ((((__maia_logical_tmp451 != 0)) ? 1 : __maia_logical_tmp451)) {
+      void* __maia_logical_tmp533 = (void*)(__ok);
+      if ((((__maia_logical_tmp533 != 0)) ? 1 : __maia_logical_tmp533)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "fieldType", self->position);
         }
       }
-      void* __maia_logical_tmp452 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp452 != 0)) ? 1 : __maia_logical_tmp452)) {
+      void* __maia_logical_tmp534 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp534 != 0)) ? 1 : __maia_logical_tmp534)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "fieldType", self->position);
         }
@@ -31469,11 +30435,11 @@ int Parser_meth_parsefieldType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp453 = (void*)(__ok);
+  void* __maia_logical_tmp535 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp453 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp453)) {
+  if ((((__maia_logical_tmp535 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp535)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -31620,8 +30586,8 @@ int Parser_meth_parsemutField__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp454 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp454 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp454)) {
+          void* __maia_logical_tmp536 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp536 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp536)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -31635,11 +30601,11 @@ int Parser_meth_parsemutField__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp455 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp537 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp455 != 0)) ? 1 : __maia_logical_tmp455)) {
+  if ((((__maia_logical_tmp537 != 0)) ? 1 : __maia_logical_tmp537)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "mutField", self->position);
     }
@@ -31667,14 +30633,14 @@ int Parser_meth_parsemutField__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp456 = (void*)(__ok);
-      if ((((__maia_logical_tmp456 != 0)) ? 1 : __maia_logical_tmp456)) {
+      void* __maia_logical_tmp538 = (void*)(__ok);
+      if ((((__maia_logical_tmp538 != 0)) ? 1 : __maia_logical_tmp538)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "mutField", self->position);
         }
       }
-      void* __maia_logical_tmp457 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp457 != 0)) ? 1 : __maia_logical_tmp457)) {
+      void* __maia_logical_tmp539 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp539 != 0)) ? 1 : __maia_logical_tmp539)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "mutField", self->position);
         }
@@ -31685,11 +30651,11 @@ int Parser_meth_parsemutField__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp458 = (void*)(__ok);
+  void* __maia_logical_tmp540 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp458 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp458)) {
+  if ((((__maia_logical_tmp540 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp540)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -31759,8 +30725,8 @@ int Parser_meth_parsestoragetype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp459 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp459 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp459)) {
+          void* __maia_logical_tmp541 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp541 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp541)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -31774,11 +30740,11 @@ int Parser_meth_parsestoragetype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp460 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp542 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp460 != 0)) ? 1 : __maia_logical_tmp460)) {
+  if ((((__maia_logical_tmp542 != 0)) ? 1 : __maia_logical_tmp542)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "storagetype", self->position);
     }
@@ -31806,14 +30772,14 @@ int Parser_meth_parsestoragetype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp461 = (void*)(__ok);
-      if ((((__maia_logical_tmp461 != 0)) ? 1 : __maia_logical_tmp461)) {
+      void* __maia_logical_tmp543 = (void*)(__ok);
+      if ((((__maia_logical_tmp543 != 0)) ? 1 : __maia_logical_tmp543)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "storagetype", self->position);
         }
       }
-      void* __maia_logical_tmp462 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp462 != 0)) ? 1 : __maia_logical_tmp462)) {
+      void* __maia_logical_tmp544 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp544 != 0)) ? 1 : __maia_logical_tmp544)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "storagetype", self->position);
         }
@@ -31824,11 +30790,11 @@ int Parser_meth_parsestoragetype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp463 = (void*)(__ok);
+  void* __maia_logical_tmp545 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp463 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp463)) {
+  if ((((__maia_logical_tmp545 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp545)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -31934,8 +30900,8 @@ int Parser_meth_parsepackType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp464 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp464 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp464)) {
+          void* __maia_logical_tmp546 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp546 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp546)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -31949,11 +30915,11 @@ int Parser_meth_parsepackType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp465 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp547 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp465 != 0)) ? 1 : __maia_logical_tmp465)) {
+  if ((((__maia_logical_tmp547 != 0)) ? 1 : __maia_logical_tmp547)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "packType", self->position);
     }
@@ -31981,14 +30947,14 @@ int Parser_meth_parsepackType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp466 = (void*)(__ok);
-      if ((((__maia_logical_tmp466 != 0)) ? 1 : __maia_logical_tmp466)) {
+      void* __maia_logical_tmp548 = (void*)(__ok);
+      if ((((__maia_logical_tmp548 != 0)) ? 1 : __maia_logical_tmp548)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "packType", self->position);
         }
       }
-      void* __maia_logical_tmp467 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp467 != 0)) ? 1 : __maia_logical_tmp467)) {
+      void* __maia_logical_tmp549 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp549 != 0)) ? 1 : __maia_logical_tmp549)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "packType", self->position);
         }
@@ -31999,11 +30965,11 @@ int Parser_meth_parsepackType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp468 = (void*)(__ok);
+  void* __maia_logical_tmp550 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp468 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp468)) {
+  if ((((__maia_logical_tmp550 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp550)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -32109,8 +31075,8 @@ int Parser_meth_parsetagDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp469 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp469 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp469)) {
+          void* __maia_logical_tmp551 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp551 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp551)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -32124,11 +31090,11 @@ int Parser_meth_parsetagDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp470 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp552 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp470 != 0)) ? 1 : __maia_logical_tmp470)) {
+  if ((((__maia_logical_tmp552 != 0)) ? 1 : __maia_logical_tmp552)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tagDef", self->position);
     }
@@ -32156,14 +31122,14 @@ int Parser_meth_parsetagDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp471 = (void*)(__ok);
-      if ((((__maia_logical_tmp471 != 0)) ? 1 : __maia_logical_tmp471)) {
+      void* __maia_logical_tmp553 = (void*)(__ok);
+      if ((((__maia_logical_tmp553 != 0)) ? 1 : __maia_logical_tmp553)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tagDef", self->position);
         }
       }
-      void* __maia_logical_tmp472 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp472 != 0)) ? 1 : __maia_logical_tmp472)) {
+      void* __maia_logical_tmp554 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp554 != 0)) ? 1 : __maia_logical_tmp554)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tagDef", self->position);
         }
@@ -32174,11 +31140,11 @@ int Parser_meth_parsetagDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp473 = (void*)(__ok);
+  void* __maia_logical_tmp555 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp473 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp473)) {
+  if ((((__maia_logical_tmp555 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp555)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -32283,8 +31249,8 @@ int Parser_meth_parsetagType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp474 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp474 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp474)) {
+          void* __maia_logical_tmp556 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp556 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp556)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -32298,11 +31264,11 @@ int Parser_meth_parsetagType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp475 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp557 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp475 != 0)) ? 1 : __maia_logical_tmp475)) {
+  if ((((__maia_logical_tmp557 != 0)) ? 1 : __maia_logical_tmp557)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tagType", self->position);
     }
@@ -32330,14 +31296,14 @@ int Parser_meth_parsetagType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp476 = (void*)(__ok);
-      if ((((__maia_logical_tmp476 != 0)) ? 1 : __maia_logical_tmp476)) {
+      void* __maia_logical_tmp558 = (void*)(__ok);
+      if ((((__maia_logical_tmp558 != 0)) ? 1 : __maia_logical_tmp558)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tagType", self->position);
         }
       }
-      void* __maia_logical_tmp477 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp477 != 0)) ? 1 : __maia_logical_tmp477)) {
+      void* __maia_logical_tmp559 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp559 != 0)) ? 1 : __maia_logical_tmp559)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tagType", self->position);
         }
@@ -32348,11 +31314,11 @@ int Parser_meth_parsetagType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp478 = (void*)(__ok);
+  void* __maia_logical_tmp560 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp478 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp478)) {
+  if ((((__maia_logical_tmp560 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp560)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -32406,8 +31372,8 @@ int Parser_meth_parseglobalDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp479 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp479 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp479)) {
+          void* __maia_logical_tmp561 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp561 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp561)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -32421,11 +31387,11 @@ int Parser_meth_parseglobalDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp480 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp562 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp480 != 0)) ? 1 : __maia_logical_tmp480)) {
+  if ((((__maia_logical_tmp562 != 0)) ? 1 : __maia_logical_tmp562)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "globalDef", self->position);
     }
@@ -32453,14 +31419,14 @@ int Parser_meth_parseglobalDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp481 = (void*)(__ok);
-      if ((((__maia_logical_tmp481 != 0)) ? 1 : __maia_logical_tmp481)) {
+      void* __maia_logical_tmp563 = (void*)(__ok);
+      if ((((__maia_logical_tmp563 != 0)) ? 1 : __maia_logical_tmp563)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "globalDef", self->position);
         }
       }
-      void* __maia_logical_tmp482 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp482 != 0)) ? 1 : __maia_logical_tmp482)) {
+      void* __maia_logical_tmp564 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp564 != 0)) ? 1 : __maia_logical_tmp564)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "globalDef", self->position);
         }
@@ -32471,11 +31437,11 @@ int Parser_meth_parseglobalDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp483 = (void*)(__ok);
+  void* __maia_logical_tmp565 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp483 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp483)) {
+  if ((((__maia_logical_tmp565 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp565)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -32587,8 +31553,8 @@ int Parser_meth_parseglobalType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp484 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp484 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp484)) {
+          void* __maia_logical_tmp566 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp566 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp566)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -32602,11 +31568,11 @@ int Parser_meth_parseglobalType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp485 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp567 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp485 != 0)) ? 1 : __maia_logical_tmp485)) {
+  if ((((__maia_logical_tmp567 != 0)) ? 1 : __maia_logical_tmp567)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "globalType", self->position);
     }
@@ -32634,14 +31600,14 @@ int Parser_meth_parseglobalType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp486 = (void*)(__ok);
-      if ((((__maia_logical_tmp486 != 0)) ? 1 : __maia_logical_tmp486)) {
+      void* __maia_logical_tmp568 = (void*)(__ok);
+      if ((((__maia_logical_tmp568 != 0)) ? 1 : __maia_logical_tmp568)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "globalType", self->position);
         }
       }
-      void* __maia_logical_tmp487 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp487 != 0)) ? 1 : __maia_logical_tmp487)) {
+      void* __maia_logical_tmp569 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp569 != 0)) ? 1 : __maia_logical_tmp569)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "globalType", self->position);
         }
@@ -32652,11 +31618,11 @@ int Parser_meth_parseglobalType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp488 = (void*)(__ok);
+  void* __maia_logical_tmp570 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp488 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp488)) {
+  if ((((__maia_logical_tmp570 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp570)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -32789,8 +31755,8 @@ int Parser_meth_parsememDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp489 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp489 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp489)) {
+          void* __maia_logical_tmp571 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp571 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp571)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -32804,11 +31770,11 @@ int Parser_meth_parsememDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp490 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp572 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp490 != 0)) ? 1 : __maia_logical_tmp490)) {
+  if ((((__maia_logical_tmp572 != 0)) ? 1 : __maia_logical_tmp572)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memDef", self->position);
     }
@@ -32836,14 +31802,14 @@ int Parser_meth_parsememDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp491 = (void*)(__ok);
-      if ((((__maia_logical_tmp491 != 0)) ? 1 : __maia_logical_tmp491)) {
+      void* __maia_logical_tmp573 = (void*)(__ok);
+      if ((((__maia_logical_tmp573 != 0)) ? 1 : __maia_logical_tmp573)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memDef", self->position);
         }
       }
-      void* __maia_logical_tmp492 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp492 != 0)) ? 1 : __maia_logical_tmp492)) {
+      void* __maia_logical_tmp574 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp574 != 0)) ? 1 : __maia_logical_tmp574)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memDef", self->position);
         }
@@ -32854,11 +31820,11 @@ int Parser_meth_parsememDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp493 = (void*)(__ok);
+  void* __maia_logical_tmp575 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp493 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp493)) {
+  if ((((__maia_logical_tmp575 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp575)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -32963,8 +31929,8 @@ int Parser_meth_parsetableDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp494 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp494 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp494)) {
+          void* __maia_logical_tmp576 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp576 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp576)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -32978,11 +31944,11 @@ int Parser_meth_parsetableDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp495 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp577 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp495 != 0)) ? 1 : __maia_logical_tmp495)) {
+  if ((((__maia_logical_tmp577 != 0)) ? 1 : __maia_logical_tmp577)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tableDef", self->position);
     }
@@ -33010,14 +31976,14 @@ int Parser_meth_parsetableDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp496 = (void*)(__ok);
-      if ((((__maia_logical_tmp496 != 0)) ? 1 : __maia_logical_tmp496)) {
+      void* __maia_logical_tmp578 = (void*)(__ok);
+      if ((((__maia_logical_tmp578 != 0)) ? 1 : __maia_logical_tmp578)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tableDef", self->position);
         }
       }
-      void* __maia_logical_tmp497 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp497 != 0)) ? 1 : __maia_logical_tmp497)) {
+      void* __maia_logical_tmp579 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp579 != 0)) ? 1 : __maia_logical_tmp579)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tableDef", self->position);
         }
@@ -33028,11 +31994,11 @@ int Parser_meth_parsetableDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp498 = (void*)(__ok);
+  void* __maia_logical_tmp580 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp498 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp498)) {
+  if ((((__maia_logical_tmp580 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp580)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -33287,8 +32253,8 @@ int Parser_meth_parsetableExpr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp499 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp499 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp499)) {
+          void* __maia_logical_tmp581 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp581 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp581)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -33302,11 +32268,11 @@ int Parser_meth_parsetableExpr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp500 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp582 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp500 != 0)) ? 1 : __maia_logical_tmp500)) {
+  if ((((__maia_logical_tmp582 != 0)) ? 1 : __maia_logical_tmp582)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tableExpr", self->position);
     }
@@ -33334,14 +32300,14 @@ int Parser_meth_parsetableExpr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp501 = (void*)(__ok);
-      if ((((__maia_logical_tmp501 != 0)) ? 1 : __maia_logical_tmp501)) {
+      void* __maia_logical_tmp583 = (void*)(__ok);
+      if ((((__maia_logical_tmp583 != 0)) ? 1 : __maia_logical_tmp583)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tableExpr", self->position);
         }
       }
-      void* __maia_logical_tmp502 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp502 != 0)) ? 1 : __maia_logical_tmp502)) {
+      void* __maia_logical_tmp584 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp584 != 0)) ? 1 : __maia_logical_tmp584)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tableExpr", self->position);
         }
@@ -33352,11 +32318,11 @@ int Parser_meth_parsetableExpr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp503 = (void*)(__ok);
+  void* __maia_logical_tmp585 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp503 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp503)) {
+  if ((((__maia_logical_tmp585 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp585)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -33410,8 +32376,8 @@ int Parser_meth_parsefuncDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp504 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp504 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp504)) {
+          void* __maia_logical_tmp586 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp586 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp586)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -33425,11 +32391,11 @@ int Parser_meth_parsefuncDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp505 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp587 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp505 != 0)) ? 1 : __maia_logical_tmp505)) {
+  if ((((__maia_logical_tmp587 != 0)) ? 1 : __maia_logical_tmp587)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "funcDef", self->position);
     }
@@ -33457,14 +32423,14 @@ int Parser_meth_parsefuncDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp506 = (void*)(__ok);
-      if ((((__maia_logical_tmp506 != 0)) ? 1 : __maia_logical_tmp506)) {
+      void* __maia_logical_tmp588 = (void*)(__ok);
+      if ((((__maia_logical_tmp588 != 0)) ? 1 : __maia_logical_tmp588)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "funcDef", self->position);
         }
       }
-      void* __maia_logical_tmp507 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp507 != 0)) ? 1 : __maia_logical_tmp507)) {
+      void* __maia_logical_tmp589 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp589 != 0)) ? 1 : __maia_logical_tmp589)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "funcDef", self->position);
         }
@@ -33475,11 +32441,11 @@ int Parser_meth_parsefuncDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp508 = (void*)(__ok);
+  void* __maia_logical_tmp590 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp508 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp508)) {
+  if ((((__maia_logical_tmp590 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp590)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -33615,8 +32581,8 @@ int Parser_meth_parselocalDecl__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp509 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp509 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp509)) {
+          void* __maia_logical_tmp591 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp591 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp591)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -33630,11 +32596,11 @@ int Parser_meth_parselocalDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp510 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp592 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp510 != 0)) ? 1 : __maia_logical_tmp510)) {
+  if ((((__maia_logical_tmp592 != 0)) ? 1 : __maia_logical_tmp592)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "localDecl", self->position);
     }
@@ -33662,14 +32628,14 @@ int Parser_meth_parselocalDecl__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp511 = (void*)(__ok);
-      if ((((__maia_logical_tmp511 != 0)) ? 1 : __maia_logical_tmp511)) {
+      void* __maia_logical_tmp593 = (void*)(__ok);
+      if ((((__maia_logical_tmp593 != 0)) ? 1 : __maia_logical_tmp593)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "localDecl", self->position);
         }
       }
-      void* __maia_logical_tmp512 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp512 != 0)) ? 1 : __maia_logical_tmp512)) {
+      void* __maia_logical_tmp594 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp594 != 0)) ? 1 : __maia_logical_tmp594)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "localDecl", self->position);
         }
@@ -33680,11 +32646,11 @@ int Parser_meth_parselocalDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp513 = (void*)(__ok);
+  void* __maia_logical_tmp595 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp513 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp513)) {
+  if ((((__maia_logical_tmp595 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp595)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -33878,8 +32844,8 @@ int Parser_meth_parseinlineExport__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp514 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp514 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp514)) {
+          void* __maia_logical_tmp596 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp596 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp596)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -33893,11 +32859,11 @@ int Parser_meth_parseinlineExport__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp515 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp597 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp515 != 0)) ? 1 : __maia_logical_tmp515)) {
+  if ((((__maia_logical_tmp597 != 0)) ? 1 : __maia_logical_tmp597)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "inlineExport", self->position);
     }
@@ -33925,14 +32891,14 @@ int Parser_meth_parseinlineExport__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp516 = (void*)(__ok);
-      if ((((__maia_logical_tmp516 != 0)) ? 1 : __maia_logical_tmp516)) {
+      void* __maia_logical_tmp598 = (void*)(__ok);
+      if ((((__maia_logical_tmp598 != 0)) ? 1 : __maia_logical_tmp598)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "inlineExport", self->position);
         }
       }
-      void* __maia_logical_tmp517 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp517 != 0)) ? 1 : __maia_logical_tmp517)) {
+      void* __maia_logical_tmp599 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp599 != 0)) ? 1 : __maia_logical_tmp599)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "inlineExport", self->position);
         }
@@ -33943,11 +32909,11 @@ int Parser_meth_parseinlineExport__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp518 = (void*)(__ok);
+  void* __maia_logical_tmp600 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp518 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp518)) {
+  if ((((__maia_logical_tmp600 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp600)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -34025,8 +32991,8 @@ int Parser_meth_parseimportDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp519 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp519 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp519)) {
+          void* __maia_logical_tmp601 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp601 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp601)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -34040,11 +33006,11 @@ int Parser_meth_parseimportDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp520 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp602 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp520 != 0)) ? 1 : __maia_logical_tmp520)) {
+  if ((((__maia_logical_tmp602 != 0)) ? 1 : __maia_logical_tmp602)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "importDef", self->position);
     }
@@ -34072,14 +33038,14 @@ int Parser_meth_parseimportDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp521 = (void*)(__ok);
-      if ((((__maia_logical_tmp521 != 0)) ? 1 : __maia_logical_tmp521)) {
+      void* __maia_logical_tmp603 = (void*)(__ok);
+      if ((((__maia_logical_tmp603 != 0)) ? 1 : __maia_logical_tmp603)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "importDef", self->position);
         }
       }
-      void* __maia_logical_tmp522 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp522 != 0)) ? 1 : __maia_logical_tmp522)) {
+      void* __maia_logical_tmp604 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp604 != 0)) ? 1 : __maia_logical_tmp604)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "importDef", self->position);
         }
@@ -34090,11 +33056,11 @@ int Parser_meth_parseimportDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp523 = (void*)(__ok);
+  void* __maia_logical_tmp605 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp523 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp523)) {
+  if ((((__maia_logical_tmp605 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp605)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -34188,8 +33154,8 @@ int Parser_meth_parseimportDesc__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp524 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp524 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp524)) {
+          void* __maia_logical_tmp606 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp606 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp606)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -34203,11 +33169,11 @@ int Parser_meth_parseimportDesc__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp525 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp607 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp525 != 0)) ? 1 : __maia_logical_tmp525)) {
+  if ((((__maia_logical_tmp607 != 0)) ? 1 : __maia_logical_tmp607)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "importDesc", self->position);
     }
@@ -34235,14 +33201,14 @@ int Parser_meth_parseimportDesc__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp526 = (void*)(__ok);
-      if ((((__maia_logical_tmp526 != 0)) ? 1 : __maia_logical_tmp526)) {
+      void* __maia_logical_tmp608 = (void*)(__ok);
+      if ((((__maia_logical_tmp608 != 0)) ? 1 : __maia_logical_tmp608)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "importDesc", self->position);
         }
       }
-      void* __maia_logical_tmp527 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp527 != 0)) ? 1 : __maia_logical_tmp527)) {
+      void* __maia_logical_tmp609 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp609 != 0)) ? 1 : __maia_logical_tmp609)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "importDesc", self->position);
         }
@@ -34253,11 +33219,11 @@ int Parser_meth_parseimportDesc__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp528 = (void*)(__ok);
+  void* __maia_logical_tmp610 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp528 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp528)) {
+  if ((((__maia_logical_tmp610 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp610)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -34657,8 +33623,8 @@ int Parser_meth_parseexportDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp529 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp529 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp529)) {
+          void* __maia_logical_tmp611 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp611 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp611)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -34672,11 +33638,11 @@ int Parser_meth_parseexportDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp530 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp612 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp530 != 0)) ? 1 : __maia_logical_tmp530)) {
+  if ((((__maia_logical_tmp612 != 0)) ? 1 : __maia_logical_tmp612)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "exportDef", self->position);
     }
@@ -34704,14 +33670,14 @@ int Parser_meth_parseexportDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp531 = (void*)(__ok);
-      if ((((__maia_logical_tmp531 != 0)) ? 1 : __maia_logical_tmp531)) {
+      void* __maia_logical_tmp613 = (void*)(__ok);
+      if ((((__maia_logical_tmp613 != 0)) ? 1 : __maia_logical_tmp613)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "exportDef", self->position);
         }
       }
-      void* __maia_logical_tmp532 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp532 != 0)) ? 1 : __maia_logical_tmp532)) {
+      void* __maia_logical_tmp614 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp614 != 0)) ? 1 : __maia_logical_tmp614)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "exportDef", self->position);
         }
@@ -34722,11 +33688,11 @@ int Parser_meth_parseexportDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp533 = (void*)(__ok);
+  void* __maia_logical_tmp615 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp533 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp533)) {
+  if ((((__maia_logical_tmp615 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp615)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -34812,8 +33778,8 @@ int Parser_meth_parseexportDesc__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp534 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp534 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp534)) {
+          void* __maia_logical_tmp616 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp616 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp616)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -34827,11 +33793,11 @@ int Parser_meth_parseexportDesc__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp535 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp617 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp535 != 0)) ? 1 : __maia_logical_tmp535)) {
+  if ((((__maia_logical_tmp617 != 0)) ? 1 : __maia_logical_tmp617)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "exportDesc", self->position);
     }
@@ -34859,14 +33825,14 @@ int Parser_meth_parseexportDesc__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp536 = (void*)(__ok);
-      if ((((__maia_logical_tmp536 != 0)) ? 1 : __maia_logical_tmp536)) {
+      void* __maia_logical_tmp618 = (void*)(__ok);
+      if ((((__maia_logical_tmp618 != 0)) ? 1 : __maia_logical_tmp618)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "exportDesc", self->position);
         }
       }
-      void* __maia_logical_tmp537 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp537 != 0)) ? 1 : __maia_logical_tmp537)) {
+      void* __maia_logical_tmp619 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp619 != 0)) ? 1 : __maia_logical_tmp619)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "exportDesc", self->position);
         }
@@ -34877,11 +33843,11 @@ int Parser_meth_parseexportDesc__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp538 = (void*)(__ok);
+  void* __maia_logical_tmp620 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp538 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp538)) {
+  if ((((__maia_logical_tmp620 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp620)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -35197,8 +34163,8 @@ int Parser_meth_parsestartDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp539 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp539 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp539)) {
+          void* __maia_logical_tmp621 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp621 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp621)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -35212,11 +34178,11 @@ int Parser_meth_parsestartDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp540 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp622 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp540 != 0)) ? 1 : __maia_logical_tmp540)) {
+  if ((((__maia_logical_tmp622 != 0)) ? 1 : __maia_logical_tmp622)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "startDef", self->position);
     }
@@ -35244,14 +34210,14 @@ int Parser_meth_parsestartDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp541 = (void*)(__ok);
-      if ((((__maia_logical_tmp541 != 0)) ? 1 : __maia_logical_tmp541)) {
+      void* __maia_logical_tmp623 = (void*)(__ok);
+      if ((((__maia_logical_tmp623 != 0)) ? 1 : __maia_logical_tmp623)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "startDef", self->position);
         }
       }
-      void* __maia_logical_tmp542 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp542 != 0)) ? 1 : __maia_logical_tmp542)) {
+      void* __maia_logical_tmp624 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp624 != 0)) ? 1 : __maia_logical_tmp624)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "startDef", self->position);
         }
@@ -35262,11 +34228,11 @@ int Parser_meth_parsestartDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp543 = (void*)(__ok);
+  void* __maia_logical_tmp625 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp543 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp543)) {
+  if ((((__maia_logical_tmp625 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp625)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -35344,8 +34310,8 @@ int Parser_meth_parsedataDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp544 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp544 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp544)) {
+          void* __maia_logical_tmp626 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp626 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp626)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -35359,11 +34325,11 @@ int Parser_meth_parsedataDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp545 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp627 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp545 != 0)) ? 1 : __maia_logical_tmp545)) {
+  if ((((__maia_logical_tmp627 != 0)) ? 1 : __maia_logical_tmp627)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "dataDef", self->position);
     }
@@ -35391,14 +34357,14 @@ int Parser_meth_parsedataDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp546 = (void*)(__ok);
-      if ((((__maia_logical_tmp546 != 0)) ? 1 : __maia_logical_tmp546)) {
+      void* __maia_logical_tmp628 = (void*)(__ok);
+      if ((((__maia_logical_tmp628 != 0)) ? 1 : __maia_logical_tmp628)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "dataDef", self->position);
         }
       }
-      void* __maia_logical_tmp547 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp547 != 0)) ? 1 : __maia_logical_tmp547)) {
+      void* __maia_logical_tmp629 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp629 != 0)) ? 1 : __maia_logical_tmp629)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "dataDef", self->position);
         }
@@ -35409,11 +34375,11 @@ int Parser_meth_parsedataDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp548 = (void*)(__ok);
+  void* __maia_logical_tmp630 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp548 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp548)) {
+  if ((((__maia_logical_tmp630 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp630)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -35694,8 +34660,8 @@ int Parser_meth_parsedatastring__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp549 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp549 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp549)) {
+          void* __maia_logical_tmp631 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp631 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp631)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -35709,11 +34675,11 @@ int Parser_meth_parsedatastring__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp550 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp632 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp550 != 0)) ? 1 : __maia_logical_tmp550)) {
+  if ((((__maia_logical_tmp632 != 0)) ? 1 : __maia_logical_tmp632)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "datastring", self->position);
     }
@@ -35741,14 +34707,14 @@ int Parser_meth_parsedatastring__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp551 = (void*)(__ok);
-      if ((((__maia_logical_tmp551 != 0)) ? 1 : __maia_logical_tmp551)) {
+      void* __maia_logical_tmp633 = (void*)(__ok);
+      if ((((__maia_logical_tmp633 != 0)) ? 1 : __maia_logical_tmp633)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "datastring", self->position);
         }
       }
-      void* __maia_logical_tmp552 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp552 != 0)) ? 1 : __maia_logical_tmp552)) {
+      void* __maia_logical_tmp634 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp634 != 0)) ? 1 : __maia_logical_tmp634)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "datastring", self->position);
         }
@@ -35759,11 +34725,11 @@ int Parser_meth_parsedatastring__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp553 = (void*)(__ok);
+  void* __maia_logical_tmp635 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp553 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp553)) {
+  if ((((__maia_logical_tmp635 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp635)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -35826,8 +34792,8 @@ int Parser_meth_parseelemDef__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp554 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp554 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp554)) {
+          void* __maia_logical_tmp636 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp636 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp636)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -35841,11 +34807,11 @@ int Parser_meth_parseelemDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp555 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp637 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp555 != 0)) ? 1 : __maia_logical_tmp555)) {
+  if ((((__maia_logical_tmp637 != 0)) ? 1 : __maia_logical_tmp637)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "elemDef", self->position);
     }
@@ -35873,14 +34839,14 @@ int Parser_meth_parseelemDef__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp556 = (void*)(__ok);
-      if ((((__maia_logical_tmp556 != 0)) ? 1 : __maia_logical_tmp556)) {
+      void* __maia_logical_tmp638 = (void*)(__ok);
+      if ((((__maia_logical_tmp638 != 0)) ? 1 : __maia_logical_tmp638)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "elemDef", self->position);
         }
       }
-      void* __maia_logical_tmp557 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp557 != 0)) ? 1 : __maia_logical_tmp557)) {
+      void* __maia_logical_tmp639 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp639 != 0)) ? 1 : __maia_logical_tmp639)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "elemDef", self->position);
         }
@@ -35891,11 +34857,11 @@ int Parser_meth_parseelemDef__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp558 = (void*)(__ok);
+  void* __maia_logical_tmp640 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp558 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp558)) {
+  if ((((__maia_logical_tmp640 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp640)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -36251,8 +35217,8 @@ int Parser_meth_parseelemList__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp559 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp559 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp559)) {
+          void* __maia_logical_tmp641 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp641 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp641)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -36266,11 +35232,11 @@ int Parser_meth_parseelemList__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp560 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp642 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp560 != 0)) ? 1 : __maia_logical_tmp560)) {
+  if ((((__maia_logical_tmp642 != 0)) ? 1 : __maia_logical_tmp642)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "elemList", self->position);
     }
@@ -36298,14 +35264,14 @@ int Parser_meth_parseelemList__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp561 = (void*)(__ok);
-      if ((((__maia_logical_tmp561 != 0)) ? 1 : __maia_logical_tmp561)) {
+      void* __maia_logical_tmp643 = (void*)(__ok);
+      if ((((__maia_logical_tmp643 != 0)) ? 1 : __maia_logical_tmp643)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "elemList", self->position);
         }
       }
-      void* __maia_logical_tmp562 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp562 != 0)) ? 1 : __maia_logical_tmp562)) {
+      void* __maia_logical_tmp644 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp644 != 0)) ? 1 : __maia_logical_tmp644)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "elemList", self->position);
         }
@@ -36316,11 +35282,11 @@ int Parser_meth_parseelemList__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp563 = (void*)(__ok);
+  void* __maia_logical_tmp645 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp563 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp563)) {
+  if ((((__maia_logical_tmp645 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp645)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -36466,8 +35432,8 @@ int Parser_meth_parseelemExpr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp564 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp564 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp564)) {
+          void* __maia_logical_tmp646 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp646 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp646)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -36481,11 +35447,11 @@ int Parser_meth_parseelemExpr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp565 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp647 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp565 != 0)) ? 1 : __maia_logical_tmp565)) {
+  if ((((__maia_logical_tmp647 != 0)) ? 1 : __maia_logical_tmp647)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "elemExpr", self->position);
     }
@@ -36513,14 +35479,14 @@ int Parser_meth_parseelemExpr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp566 = (void*)(__ok);
-      if ((((__maia_logical_tmp566 != 0)) ? 1 : __maia_logical_tmp566)) {
+      void* __maia_logical_tmp648 = (void*)(__ok);
+      if ((((__maia_logical_tmp648 != 0)) ? 1 : __maia_logical_tmp648)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "elemExpr", self->position);
         }
       }
-      void* __maia_logical_tmp567 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp567 != 0)) ? 1 : __maia_logical_tmp567)) {
+      void* __maia_logical_tmp649 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp649 != 0)) ? 1 : __maia_logical_tmp649)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "elemExpr", self->position);
         }
@@ -36531,11 +35497,11 @@ int Parser_meth_parseelemExpr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp568 = (void*)(__ok);
+  void* __maia_logical_tmp650 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp568 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp568)) {
+  if ((((__maia_logical_tmp650 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp650)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -36668,8 +35634,8 @@ int Parser_meth_parsememUse__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp569 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp569 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp569)) {
+          void* __maia_logical_tmp651 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp651 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp651)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -36683,11 +35649,11 @@ int Parser_meth_parsememUse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp570 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp652 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp570 != 0)) ? 1 : __maia_logical_tmp570)) {
+  if ((((__maia_logical_tmp652 != 0)) ? 1 : __maia_logical_tmp652)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memUse", self->position);
     }
@@ -36715,14 +35681,14 @@ int Parser_meth_parsememUse__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp571 = (void*)(__ok);
-      if ((((__maia_logical_tmp571 != 0)) ? 1 : __maia_logical_tmp571)) {
+      void* __maia_logical_tmp653 = (void*)(__ok);
+      if ((((__maia_logical_tmp653 != 0)) ? 1 : __maia_logical_tmp653)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memUse", self->position);
         }
       }
-      void* __maia_logical_tmp572 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp572 != 0)) ? 1 : __maia_logical_tmp572)) {
+      void* __maia_logical_tmp654 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp654 != 0)) ? 1 : __maia_logical_tmp654)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memUse", self->position);
         }
@@ -36733,11 +35699,11 @@ int Parser_meth_parsememUse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp573 = (void*)(__ok);
+  void* __maia_logical_tmp655 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp573 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp573)) {
+  if ((((__maia_logical_tmp655 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp655)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -36815,8 +35781,8 @@ int Parser_meth_parsetableUse__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp574 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp574 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp574)) {
+          void* __maia_logical_tmp656 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp656 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp656)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -36830,11 +35796,11 @@ int Parser_meth_parsetableUse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp575 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp657 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp575 != 0)) ? 1 : __maia_logical_tmp575)) {
+  if ((((__maia_logical_tmp657 != 0)) ? 1 : __maia_logical_tmp657)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tableUse", self->position);
     }
@@ -36862,14 +35828,14 @@ int Parser_meth_parsetableUse__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp576 = (void*)(__ok);
-      if ((((__maia_logical_tmp576 != 0)) ? 1 : __maia_logical_tmp576)) {
+      void* __maia_logical_tmp658 = (void*)(__ok);
+      if ((((__maia_logical_tmp658 != 0)) ? 1 : __maia_logical_tmp658)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tableUse", self->position);
         }
       }
-      void* __maia_logical_tmp577 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp577 != 0)) ? 1 : __maia_logical_tmp577)) {
+      void* __maia_logical_tmp659 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp659 != 0)) ? 1 : __maia_logical_tmp659)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tableUse", self->position);
         }
@@ -36880,11 +35846,11 @@ int Parser_meth_parsetableUse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp578 = (void*)(__ok);
+  void* __maia_logical_tmp660 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp578 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp578)) {
+  if ((((__maia_logical_tmp660 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp660)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -36962,8 +35928,8 @@ int Parser_meth_parseoffset__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp579 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp579 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp579)) {
+          void* __maia_logical_tmp661 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp661 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp661)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -36977,11 +35943,11 @@ int Parser_meth_parseoffset__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp580 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp662 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp580 != 0)) ? 1 : __maia_logical_tmp580)) {
+  if ((((__maia_logical_tmp662 != 0)) ? 1 : __maia_logical_tmp662)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "offset", self->position);
     }
@@ -37009,14 +35975,14 @@ int Parser_meth_parseoffset__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp581 = (void*)(__ok);
-      if ((((__maia_logical_tmp581 != 0)) ? 1 : __maia_logical_tmp581)) {
+      void* __maia_logical_tmp663 = (void*)(__ok);
+      if ((((__maia_logical_tmp663 != 0)) ? 1 : __maia_logical_tmp663)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "offset", self->position);
         }
       }
-      void* __maia_logical_tmp582 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp582 != 0)) ? 1 : __maia_logical_tmp582)) {
+      void* __maia_logical_tmp664 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp664 != 0)) ? 1 : __maia_logical_tmp664)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "offset", self->position);
         }
@@ -37027,11 +35993,11 @@ int Parser_meth_parseoffset__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp583 = (void*)(__ok);
+  void* __maia_logical_tmp665 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp583 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp583)) {
+  if ((((__maia_logical_tmp665 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp665)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -37164,8 +36130,8 @@ int Parser_meth_parseinstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp584 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp584 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp584)) {
+          void* __maia_logical_tmp666 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp666 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp666)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -37179,11 +36145,11 @@ int Parser_meth_parseinstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp585 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp667 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp585 != 0)) ? 1 : __maia_logical_tmp585)) {
+  if ((((__maia_logical_tmp667 != 0)) ? 1 : __maia_logical_tmp667)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "instr", self->position);
     }
@@ -37211,14 +36177,14 @@ int Parser_meth_parseinstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp586 = (void*)(__ok);
-      if ((((__maia_logical_tmp586 != 0)) ? 1 : __maia_logical_tmp586)) {
+      void* __maia_logical_tmp668 = (void*)(__ok);
+      if ((((__maia_logical_tmp668 != 0)) ? 1 : __maia_logical_tmp668)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "instr", self->position);
         }
       }
-      void* __maia_logical_tmp587 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp587 != 0)) ? 1 : __maia_logical_tmp587)) {
+      void* __maia_logical_tmp669 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp669 != 0)) ? 1 : __maia_logical_tmp669)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "instr", self->position);
         }
@@ -37229,11 +36195,11 @@ int Parser_meth_parseinstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp588 = (void*)(__ok);
+  void* __maia_logical_tmp670 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp588 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp588)) {
+  if ((((__maia_logical_tmp670 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp670)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -37339,8 +36305,8 @@ int Parser_meth_parsefoldedInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp589 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp589 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp589)) {
+          void* __maia_logical_tmp671 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp671 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp671)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -37354,11 +36320,11 @@ int Parser_meth_parsefoldedInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp590 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp672 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp590 != 0)) ? 1 : __maia_logical_tmp590)) {
+  if ((((__maia_logical_tmp672 != 0)) ? 1 : __maia_logical_tmp672)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "foldedInstr", self->position);
     }
@@ -37386,14 +36352,14 @@ int Parser_meth_parsefoldedInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp591 = (void*)(__ok);
-      if ((((__maia_logical_tmp591 != 0)) ? 1 : __maia_logical_tmp591)) {
+      void* __maia_logical_tmp673 = (void*)(__ok);
+      if ((((__maia_logical_tmp673 != 0)) ? 1 : __maia_logical_tmp673)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "foldedInstr", self->position);
         }
       }
-      void* __maia_logical_tmp592 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp592 != 0)) ? 1 : __maia_logical_tmp592)) {
+      void* __maia_logical_tmp674 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp674 != 0)) ? 1 : __maia_logical_tmp674)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "foldedInstr", self->position);
         }
@@ -37404,11 +36370,11 @@ int Parser_meth_parsefoldedInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp593 = (void*)(__ok);
+  void* __maia_logical_tmp675 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp593 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp593)) {
+  if ((((__maia_logical_tmp675 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp675)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -38138,8 +37104,8 @@ int Parser_meth_parsecatchClause__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp594 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp594 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp594)) {
+          void* __maia_logical_tmp676 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp676 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp676)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -38153,11 +37119,11 @@ int Parser_meth_parsecatchClause__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp595 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp677 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp595 != 0)) ? 1 : __maia_logical_tmp595)) {
+  if ((((__maia_logical_tmp677 != 0)) ? 1 : __maia_logical_tmp677)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "catchClause", self->position);
     }
@@ -38185,14 +37151,14 @@ int Parser_meth_parsecatchClause__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp596 = (void*)(__ok);
-      if ((((__maia_logical_tmp596 != 0)) ? 1 : __maia_logical_tmp596)) {
+      void* __maia_logical_tmp678 = (void*)(__ok);
+      if ((((__maia_logical_tmp678 != 0)) ? 1 : __maia_logical_tmp678)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "catchClause", self->position);
         }
       }
-      void* __maia_logical_tmp597 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp597 != 0)) ? 1 : __maia_logical_tmp597)) {
+      void* __maia_logical_tmp679 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp679 != 0)) ? 1 : __maia_logical_tmp679)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "catchClause", self->position);
         }
@@ -38203,11 +37169,11 @@ int Parser_meth_parsecatchClause__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp598 = (void*)(__ok);
+  void* __maia_logical_tmp680 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp598 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp598)) {
+  if ((((__maia_logical_tmp680 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp680)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -38489,8 +37455,8 @@ int Parser_meth_parselegacyCatchClause__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp599 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp599 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp599)) {
+          void* __maia_logical_tmp681 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp681 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp681)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -38504,11 +37470,11 @@ int Parser_meth_parselegacyCatchClause__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp600 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp682 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp600 != 0)) ? 1 : __maia_logical_tmp600)) {
+  if ((((__maia_logical_tmp682 != 0)) ? 1 : __maia_logical_tmp682)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "legacyCatchClause", self->position);
     }
@@ -38536,14 +37502,14 @@ int Parser_meth_parselegacyCatchClause__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp601 = (void*)(__ok);
-      if ((((__maia_logical_tmp601 != 0)) ? 1 : __maia_logical_tmp601)) {
+      void* __maia_logical_tmp683 = (void*)(__ok);
+      if ((((__maia_logical_tmp683 != 0)) ? 1 : __maia_logical_tmp683)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "legacyCatchClause", self->position);
         }
       }
-      void* __maia_logical_tmp602 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp602 != 0)) ? 1 : __maia_logical_tmp602)) {
+      void* __maia_logical_tmp684 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp684 != 0)) ? 1 : __maia_logical_tmp684)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "legacyCatchClause", self->position);
         }
@@ -38554,11 +37520,11 @@ int Parser_meth_parselegacyCatchClause__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp603 = (void*)(__ok);
+  void* __maia_logical_tmp685 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp603 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp603)) {
+  if ((((__maia_logical_tmp685 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp685)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -38713,8 +37679,8 @@ int Parser_meth_parseseqInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp604 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp604 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp604)) {
+          void* __maia_logical_tmp686 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp686 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp686)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -38728,11 +37694,11 @@ int Parser_meth_parseseqInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp605 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp687 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp605 != 0)) ? 1 : __maia_logical_tmp605)) {
+  if ((((__maia_logical_tmp687 != 0)) ? 1 : __maia_logical_tmp687)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "seqInstr", self->position);
     }
@@ -38760,14 +37726,14 @@ int Parser_meth_parseseqInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp606 = (void*)(__ok);
-      if ((((__maia_logical_tmp606 != 0)) ? 1 : __maia_logical_tmp606)) {
+      void* __maia_logical_tmp688 = (void*)(__ok);
+      if ((((__maia_logical_tmp688 != 0)) ? 1 : __maia_logical_tmp688)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "seqInstr", self->position);
         }
       }
-      void* __maia_logical_tmp607 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp607 != 0)) ? 1 : __maia_logical_tmp607)) {
+      void* __maia_logical_tmp689 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp689 != 0)) ? 1 : __maia_logical_tmp689)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "seqInstr", self->position);
         }
@@ -38778,11 +37744,11 @@ int Parser_meth_parseseqInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp608 = (void*)(__ok);
+  void* __maia_logical_tmp690 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp608 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp608)) {
+  if ((((__maia_logical_tmp690 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp690)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -39437,8 +38403,8 @@ int Parser_meth_parsenonBlockInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp609 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp609 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp609)) {
+          void* __maia_logical_tmp691 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp691 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp691)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -39452,11 +38418,11 @@ int Parser_meth_parsenonBlockInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp610 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp692 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp610 != 0)) ? 1 : __maia_logical_tmp610)) {
+  if ((((__maia_logical_tmp692 != 0)) ? 1 : __maia_logical_tmp692)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "nonBlockInstr", self->position);
     }
@@ -39484,14 +38450,14 @@ int Parser_meth_parsenonBlockInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp611 = (void*)(__ok);
-      if ((((__maia_logical_tmp611 != 0)) ? 1 : __maia_logical_tmp611)) {
+      void* __maia_logical_tmp693 = (void*)(__ok);
+      if ((((__maia_logical_tmp693 != 0)) ? 1 : __maia_logical_tmp693)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "nonBlockInstr", self->position);
         }
       }
-      void* __maia_logical_tmp612 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp612 != 0)) ? 1 : __maia_logical_tmp612)) {
+      void* __maia_logical_tmp694 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp694 != 0)) ? 1 : __maia_logical_tmp694)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "nonBlockInstr", self->position);
         }
@@ -39502,11 +38468,11 @@ int Parser_meth_parsenonBlockInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp613 = (void*)(__ok);
+  void* __maia_logical_tmp695 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp613 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp613)) {
+  if ((((__maia_logical_tmp695 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp695)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -42283,8 +41249,8 @@ int Parser_meth_parsenumericLikeInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp614 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp614 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp614)) {
+          void* __maia_logical_tmp696 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp696 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp696)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -42298,11 +41264,11 @@ int Parser_meth_parsenumericLikeInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp615 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp697 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp615 != 0)) ? 1 : __maia_logical_tmp615)) {
+  if ((((__maia_logical_tmp697 != 0)) ? 1 : __maia_logical_tmp697)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "numericLikeInstr", self->position);
     }
@@ -42330,14 +41296,14 @@ int Parser_meth_parsenumericLikeInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp616 = (void*)(__ok);
-      if ((((__maia_logical_tmp616 != 0)) ? 1 : __maia_logical_tmp616)) {
+      void* __maia_logical_tmp698 = (void*)(__ok);
+      if ((((__maia_logical_tmp698 != 0)) ? 1 : __maia_logical_tmp698)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "numericLikeInstr", self->position);
         }
       }
-      void* __maia_logical_tmp617 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp617 != 0)) ? 1 : __maia_logical_tmp617)) {
+      void* __maia_logical_tmp699 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp699 != 0)) ? 1 : __maia_logical_tmp699)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "numericLikeInstr", self->position);
         }
@@ -42348,11 +41314,11 @@ int Parser_meth_parsenumericLikeInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp618 = (void*)(__ok);
+  void* __maia_logical_tmp700 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp618 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp618)) {
+  if ((((__maia_logical_tmp700 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp700)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -42535,8 +41501,8 @@ int Parser_meth_parsefloatConstInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp619 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp619 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp619)) {
+          void* __maia_logical_tmp701 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp701 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp701)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -42550,11 +41516,11 @@ int Parser_meth_parsefloatConstInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp620 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp702 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp620 != 0)) ? 1 : __maia_logical_tmp620)) {
+  if ((((__maia_logical_tmp702 != 0)) ? 1 : __maia_logical_tmp702)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "floatConstInstr", self->position);
     }
@@ -42582,14 +41548,14 @@ int Parser_meth_parsefloatConstInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp621 = (void*)(__ok);
-      if ((((__maia_logical_tmp621 != 0)) ? 1 : __maia_logical_tmp621)) {
+      void* __maia_logical_tmp703 = (void*)(__ok);
+      if ((((__maia_logical_tmp703 != 0)) ? 1 : __maia_logical_tmp703)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "floatConstInstr", self->position);
         }
       }
-      void* __maia_logical_tmp622 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp622 != 0)) ? 1 : __maia_logical_tmp622)) {
+      void* __maia_logical_tmp704 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp704 != 0)) ? 1 : __maia_logical_tmp704)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "floatConstInstr", self->position);
         }
@@ -42600,11 +41566,11 @@ int Parser_meth_parsefloatConstInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp623 = (void*)(__ok);
+  void* __maia_logical_tmp705 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp623 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp623)) {
+  if ((((__maia_logical_tmp705 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp705)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -42721,8 +41687,8 @@ int Parser_meth_parsefloatValue__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp624 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp624 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp624)) {
+          void* __maia_logical_tmp706 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp706 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp706)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -42736,11 +41702,11 @@ int Parser_meth_parsefloatValue__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp625 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp707 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp625 != 0)) ? 1 : __maia_logical_tmp625)) {
+  if ((((__maia_logical_tmp707 != 0)) ? 1 : __maia_logical_tmp707)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "floatValue", self->position);
     }
@@ -42768,14 +41734,14 @@ int Parser_meth_parsefloatValue__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp626 = (void*)(__ok);
-      if ((((__maia_logical_tmp626 != 0)) ? 1 : __maia_logical_tmp626)) {
+      void* __maia_logical_tmp708 = (void*)(__ok);
+      if ((((__maia_logical_tmp708 != 0)) ? 1 : __maia_logical_tmp708)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "floatValue", self->position);
         }
       }
-      void* __maia_logical_tmp627 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp627 != 0)) ? 1 : __maia_logical_tmp627)) {
+      void* __maia_logical_tmp709 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp709 != 0)) ? 1 : __maia_logical_tmp709)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "floatValue", self->position);
         }
@@ -42786,11 +41752,11 @@ int Parser_meth_parsefloatValue__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp628 = (void*)(__ok);
+  void* __maia_logical_tmp710 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp628 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp628)) {
+  if ((((__maia_logical_tmp710 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp710)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -42930,8 +41896,8 @@ int Parser_meth_parsememLikeInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp629 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp629 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp629)) {
+          void* __maia_logical_tmp711 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp711 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp711)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -42945,11 +41911,11 @@ int Parser_meth_parsememLikeInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp630 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp712 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp630 != 0)) ? 1 : __maia_logical_tmp630)) {
+  if ((((__maia_logical_tmp712 != 0)) ? 1 : __maia_logical_tmp712)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memLikeInstr", self->position);
     }
@@ -42977,14 +41943,14 @@ int Parser_meth_parsememLikeInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp631 = (void*)(__ok);
-      if ((((__maia_logical_tmp631 != 0)) ? 1 : __maia_logical_tmp631)) {
+      void* __maia_logical_tmp713 = (void*)(__ok);
+      if ((((__maia_logical_tmp713 != 0)) ? 1 : __maia_logical_tmp713)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memLikeInstr", self->position);
         }
       }
-      void* __maia_logical_tmp632 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp632 != 0)) ? 1 : __maia_logical_tmp632)) {
+      void* __maia_logical_tmp714 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp714 != 0)) ? 1 : __maia_logical_tmp714)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memLikeInstr", self->position);
         }
@@ -42995,11 +41961,11 @@ int Parser_meth_parsememLikeInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp633 = (void*)(__ok);
+  void* __maia_logical_tmp715 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp633 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp633)) {
+  if ((((__maia_logical_tmp715 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp715)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -43064,8 +42030,8 @@ int Parser_meth_parsememoryAccessInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp634 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp634 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp634)) {
+          void* __maia_logical_tmp716 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp716 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp716)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -43079,11 +42045,11 @@ int Parser_meth_parsememoryAccessInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp635 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp717 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp635 != 0)) ? 1 : __maia_logical_tmp635)) {
+  if ((((__maia_logical_tmp717 != 0)) ? 1 : __maia_logical_tmp717)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memoryAccessInstr", self->position);
     }
@@ -43111,14 +42077,14 @@ int Parser_meth_parsememoryAccessInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp636 = (void*)(__ok);
-      if ((((__maia_logical_tmp636 != 0)) ? 1 : __maia_logical_tmp636)) {
+      void* __maia_logical_tmp718 = (void*)(__ok);
+      if ((((__maia_logical_tmp718 != 0)) ? 1 : __maia_logical_tmp718)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memoryAccessInstr", self->position);
         }
       }
-      void* __maia_logical_tmp637 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp637 != 0)) ? 1 : __maia_logical_tmp637)) {
+      void* __maia_logical_tmp719 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp719 != 0)) ? 1 : __maia_logical_tmp719)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memoryAccessInstr", self->position);
         }
@@ -43129,11 +42095,11 @@ int Parser_meth_parsememoryAccessInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp638 = (void*)(__ok);
+  void* __maia_logical_tmp720 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp638 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp638)) {
+  if ((((__maia_logical_tmp720 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp720)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -43347,8 +42313,8 @@ int Parser_meth_parsememoryOpcode__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp639 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp639 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp639)) {
+          void* __maia_logical_tmp721 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp721 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp721)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -43362,11 +42328,11 @@ int Parser_meth_parsememoryOpcode__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp640 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp722 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp640 != 0)) ? 1 : __maia_logical_tmp640)) {
+  if ((((__maia_logical_tmp722 != 0)) ? 1 : __maia_logical_tmp722)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memoryOpcode", self->position);
     }
@@ -43394,14 +42360,14 @@ int Parser_meth_parsememoryOpcode__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp641 = (void*)(__ok);
-      if ((((__maia_logical_tmp641 != 0)) ? 1 : __maia_logical_tmp641)) {
+      void* __maia_logical_tmp723 = (void*)(__ok);
+      if ((((__maia_logical_tmp723 != 0)) ? 1 : __maia_logical_tmp723)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memoryOpcode", self->position);
         }
       }
-      void* __maia_logical_tmp642 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp642 != 0)) ? 1 : __maia_logical_tmp642)) {
+      void* __maia_logical_tmp724 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp724 != 0)) ? 1 : __maia_logical_tmp724)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memoryOpcode", self->position);
         }
@@ -43412,11 +42378,11 @@ int Parser_meth_parsememoryOpcode__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp643 = (void*)(__ok);
+  void* __maia_logical_tmp725 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp643 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp643)) {
+  if ((((__maia_logical_tmp725 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp725)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -44397,8 +43363,8 @@ int Parser_meth_parsememoryLaneOpcode__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp644 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp644 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp644)) {
+          void* __maia_logical_tmp726 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp726 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp726)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -44412,11 +43378,11 @@ int Parser_meth_parsememoryLaneOpcode__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp645 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp727 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp645 != 0)) ? 1 : __maia_logical_tmp645)) {
+  if ((((__maia_logical_tmp727 != 0)) ? 1 : __maia_logical_tmp727)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memoryLaneOpcode", self->position);
     }
@@ -44444,14 +43410,14 @@ int Parser_meth_parsememoryLaneOpcode__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp646 = (void*)(__ok);
-      if ((((__maia_logical_tmp646 != 0)) ? 1 : __maia_logical_tmp646)) {
+      void* __maia_logical_tmp728 = (void*)(__ok);
+      if ((((__maia_logical_tmp728 != 0)) ? 1 : __maia_logical_tmp728)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memoryLaneOpcode", self->position);
         }
       }
-      void* __maia_logical_tmp647 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp647 != 0)) ? 1 : __maia_logical_tmp647)) {
+      void* __maia_logical_tmp729 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp729 != 0)) ? 1 : __maia_logical_tmp729)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memoryLaneOpcode", self->position);
         }
@@ -44462,11 +43428,11 @@ int Parser_meth_parsememoryLaneOpcode__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp648 = (void*)(__ok);
+  void* __maia_logical_tmp730 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp648 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp648)) {
+  if ((((__maia_logical_tmp730 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp730)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -44722,8 +43688,8 @@ int Parser_meth_parsesimdLikeInstr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp649 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp649 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp649)) {
+          void* __maia_logical_tmp731 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp731 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp731)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -44737,11 +43703,11 @@ int Parser_meth_parsesimdLikeInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp650 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp732 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp650 != 0)) ? 1 : __maia_logical_tmp650)) {
+  if ((((__maia_logical_tmp732 != 0)) ? 1 : __maia_logical_tmp732)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "simdLikeInstr", self->position);
     }
@@ -44769,14 +43735,14 @@ int Parser_meth_parsesimdLikeInstr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp651 = (void*)(__ok);
-      if ((((__maia_logical_tmp651 != 0)) ? 1 : __maia_logical_tmp651)) {
+      void* __maia_logical_tmp733 = (void*)(__ok);
+      if ((((__maia_logical_tmp733 != 0)) ? 1 : __maia_logical_tmp733)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "simdLikeInstr", self->position);
         }
       }
-      void* __maia_logical_tmp652 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp652 != 0)) ? 1 : __maia_logical_tmp652)) {
+      void* __maia_logical_tmp734 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp734 != 0)) ? 1 : __maia_logical_tmp734)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "simdLikeInstr", self->position);
         }
@@ -44787,11 +43753,11 @@ int Parser_meth_parsesimdLikeInstr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp653 = (void*)(__ok);
+  void* __maia_logical_tmp735 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp653 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp653)) {
+  if ((((__maia_logical_tmp735 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp735)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -45084,8 +44050,8 @@ int Parser_meth_parseblockType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp654 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp654 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp654)) {
+          void* __maia_logical_tmp736 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp736 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp736)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -45099,11 +44065,11 @@ int Parser_meth_parseblockType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp655 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp737 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp655 != 0)) ? 1 : __maia_logical_tmp655)) {
+  if ((((__maia_logical_tmp737 != 0)) ? 1 : __maia_logical_tmp737)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "blockType", self->position);
     }
@@ -45131,14 +44097,14 @@ int Parser_meth_parseblockType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp656 = (void*)(__ok);
-      if ((((__maia_logical_tmp656 != 0)) ? 1 : __maia_logical_tmp656)) {
+      void* __maia_logical_tmp738 = (void*)(__ok);
+      if ((((__maia_logical_tmp738 != 0)) ? 1 : __maia_logical_tmp738)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "blockType", self->position);
         }
       }
-      void* __maia_logical_tmp657 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp657 != 0)) ? 1 : __maia_logical_tmp657)) {
+      void* __maia_logical_tmp739 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp739 != 0)) ? 1 : __maia_logical_tmp739)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "blockType", self->position);
         }
@@ -45149,11 +44115,11 @@ int Parser_meth_parseblockType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp658 = (void*)(__ok);
+  void* __maia_logical_tmp740 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp658 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp658)) {
+  if ((((__maia_logical_tmp740 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp740)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -45284,8 +44250,8 @@ int Parser_meth_parselabel__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp659 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp659 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp659)) {
+          void* __maia_logical_tmp741 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp741 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp741)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -45299,11 +44265,11 @@ int Parser_meth_parselabel__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp660 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp742 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp660 != 0)) ? 1 : __maia_logical_tmp660)) {
+  if ((((__maia_logical_tmp742 != 0)) ? 1 : __maia_logical_tmp742)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "label", self->position);
     }
@@ -45331,14 +44297,14 @@ int Parser_meth_parselabel__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp661 = (void*)(__ok);
-      if ((((__maia_logical_tmp661 != 0)) ? 1 : __maia_logical_tmp661)) {
+      void* __maia_logical_tmp743 = (void*)(__ok);
+      if ((((__maia_logical_tmp743 != 0)) ? 1 : __maia_logical_tmp743)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "label", self->position);
         }
       }
-      void* __maia_logical_tmp662 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp662 != 0)) ? 1 : __maia_logical_tmp662)) {
+      void* __maia_logical_tmp744 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp744 != 0)) ? 1 : __maia_logical_tmp744)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "label", self->position);
         }
@@ -45349,11 +44315,11 @@ int Parser_meth_parselabel__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp663 = (void*)(__ok);
+  void* __maia_logical_tmp745 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp663 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp663)) {
+  if ((((__maia_logical_tmp745 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp745)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -45407,8 +44373,8 @@ int Parser_meth_parsesimdConst__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp664 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp664 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp664)) {
+          void* __maia_logical_tmp746 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp746 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp746)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -45422,11 +44388,11 @@ int Parser_meth_parsesimdConst__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp665 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp747 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp665 != 0)) ? 1 : __maia_logical_tmp665)) {
+  if ((((__maia_logical_tmp747 != 0)) ? 1 : __maia_logical_tmp747)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "simdConst", self->position);
     }
@@ -45454,14 +44420,14 @@ int Parser_meth_parsesimdConst__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp666 = (void*)(__ok);
-      if ((((__maia_logical_tmp666 != 0)) ? 1 : __maia_logical_tmp666)) {
+      void* __maia_logical_tmp748 = (void*)(__ok);
+      if ((((__maia_logical_tmp748 != 0)) ? 1 : __maia_logical_tmp748)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "simdConst", self->position);
         }
       }
-      void* __maia_logical_tmp667 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp667 != 0)) ? 1 : __maia_logical_tmp667)) {
+      void* __maia_logical_tmp749 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp749 != 0)) ? 1 : __maia_logical_tmp749)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "simdConst", self->position);
         }
@@ -45472,11 +44438,11 @@ int Parser_meth_parsesimdConst__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp668 = (void*)(__ok);
+  void* __maia_logical_tmp750 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp668 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp668)) {
+  if ((((__maia_logical_tmp750 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp750)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -46006,8 +44972,8 @@ int Parser_meth_parsetypeuse__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp669 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp669 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp669)) {
+          void* __maia_logical_tmp751 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp751 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp751)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -46021,11 +44987,11 @@ int Parser_meth_parsetypeuse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp670 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp752 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp670 != 0)) ? 1 : __maia_logical_tmp670)) {
+  if ((((__maia_logical_tmp752 != 0)) ? 1 : __maia_logical_tmp752)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "typeuse", self->position);
     }
@@ -46053,14 +45019,14 @@ int Parser_meth_parsetypeuse__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp671 = (void*)(__ok);
-      if ((((__maia_logical_tmp671 != 0)) ? 1 : __maia_logical_tmp671)) {
+      void* __maia_logical_tmp753 = (void*)(__ok);
+      if ((((__maia_logical_tmp753 != 0)) ? 1 : __maia_logical_tmp753)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "typeuse", self->position);
         }
       }
-      void* __maia_logical_tmp672 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp672 != 0)) ? 1 : __maia_logical_tmp672)) {
+      void* __maia_logical_tmp754 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp754 != 0)) ? 1 : __maia_logical_tmp754)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "typeuse", self->position);
         }
@@ -46071,11 +45037,11 @@ int Parser_meth_parsetypeuse__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp673 = (void*)(__ok);
+  void* __maia_logical_tmp755 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp673 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp673)) {
+  if ((((__maia_logical_tmp755 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp755)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -46333,8 +45299,8 @@ int Parser_meth_parseparamDecl__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp674 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp674 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp674)) {
+          void* __maia_logical_tmp756 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp756 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp756)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -46348,11 +45314,11 @@ int Parser_meth_parseparamDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp675 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp757 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp675 != 0)) ? 1 : __maia_logical_tmp675)) {
+  if ((((__maia_logical_tmp757 != 0)) ? 1 : __maia_logical_tmp757)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "paramDecl", self->position);
     }
@@ -46380,14 +45346,14 @@ int Parser_meth_parseparamDecl__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp676 = (void*)(__ok);
-      if ((((__maia_logical_tmp676 != 0)) ? 1 : __maia_logical_tmp676)) {
+      void* __maia_logical_tmp758 = (void*)(__ok);
+      if ((((__maia_logical_tmp758 != 0)) ? 1 : __maia_logical_tmp758)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "paramDecl", self->position);
         }
       }
-      void* __maia_logical_tmp677 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp677 != 0)) ? 1 : __maia_logical_tmp677)) {
+      void* __maia_logical_tmp759 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp759 != 0)) ? 1 : __maia_logical_tmp759)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "paramDecl", self->position);
         }
@@ -46398,11 +45364,11 @@ int Parser_meth_parseparamDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp678 = (void*)(__ok);
+  void* __maia_logical_tmp760 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp678 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp678)) {
+  if ((((__maia_logical_tmp760 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp760)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -46511,8 +45477,8 @@ int Parser_meth_parseresultDecl__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp679 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp679 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp679)) {
+          void* __maia_logical_tmp761 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp761 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp761)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -46526,11 +45492,11 @@ int Parser_meth_parseresultDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp680 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp762 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp680 != 0)) ? 1 : __maia_logical_tmp680)) {
+  if ((((__maia_logical_tmp762 != 0)) ? 1 : __maia_logical_tmp762)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "resultDecl", self->position);
     }
@@ -46558,14 +45524,14 @@ int Parser_meth_parseresultDecl__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp681 = (void*)(__ok);
-      if ((((__maia_logical_tmp681 != 0)) ? 1 : __maia_logical_tmp681)) {
+      void* __maia_logical_tmp763 = (void*)(__ok);
+      if ((((__maia_logical_tmp763 != 0)) ? 1 : __maia_logical_tmp763)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "resultDecl", self->position);
         }
       }
-      void* __maia_logical_tmp682 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp682 != 0)) ? 1 : __maia_logical_tmp682)) {
+      void* __maia_logical_tmp764 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp764 != 0)) ? 1 : __maia_logical_tmp764)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "resultDecl", self->position);
         }
@@ -46576,11 +45542,11 @@ int Parser_meth_parseresultDecl__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp683 = (void*)(__ok);
+  void* __maia_logical_tmp765 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp683 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp683)) {
+  if ((((__maia_logical_tmp765 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp765)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -46677,8 +45643,8 @@ int Parser_meth_parseresultTypes__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp684 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp684 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp684)) {
+          void* __maia_logical_tmp766 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp766 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp766)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -46692,11 +45658,11 @@ int Parser_meth_parseresultTypes__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp685 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp767 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp685 != 0)) ? 1 : __maia_logical_tmp685)) {
+  if ((((__maia_logical_tmp767 != 0)) ? 1 : __maia_logical_tmp767)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "resultTypes", self->position);
     }
@@ -46724,14 +45690,14 @@ int Parser_meth_parseresultTypes__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp686 = (void*)(__ok);
-      if ((((__maia_logical_tmp686 != 0)) ? 1 : __maia_logical_tmp686)) {
+      void* __maia_logical_tmp768 = (void*)(__ok);
+      if ((((__maia_logical_tmp768 != 0)) ? 1 : __maia_logical_tmp768)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "resultTypes", self->position);
         }
       }
-      void* __maia_logical_tmp687 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp687 != 0)) ? 1 : __maia_logical_tmp687)) {
+      void* __maia_logical_tmp769 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp769 != 0)) ? 1 : __maia_logical_tmp769)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "resultTypes", self->position);
         }
@@ -46742,11 +45708,11 @@ int Parser_meth_parseresultTypes__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp688 = (void*)(__ok);
+  void* __maia_logical_tmp770 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp688 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp688)) {
+  if ((((__maia_logical_tmp770 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp770)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -46843,8 +45809,8 @@ int Parser_meth_parseheaptype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp689 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp689 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp689)) {
+          void* __maia_logical_tmp771 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp771 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp771)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -46858,11 +45824,11 @@ int Parser_meth_parseheaptype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp690 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp772 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp690 != 0)) ? 1 : __maia_logical_tmp690)) {
+  if ((((__maia_logical_tmp772 != 0)) ? 1 : __maia_logical_tmp772)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "heaptype", self->position);
     }
@@ -46890,14 +45856,14 @@ int Parser_meth_parseheaptype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp691 = (void*)(__ok);
-      if ((((__maia_logical_tmp691 != 0)) ? 1 : __maia_logical_tmp691)) {
+      void* __maia_logical_tmp773 = (void*)(__ok);
+      if ((((__maia_logical_tmp773 != 0)) ? 1 : __maia_logical_tmp773)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "heaptype", self->position);
         }
       }
-      void* __maia_logical_tmp692 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp692 != 0)) ? 1 : __maia_logical_tmp692)) {
+      void* __maia_logical_tmp774 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp774 != 0)) ? 1 : __maia_logical_tmp774)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "heaptype", self->position);
         }
@@ -46908,11 +45874,11 @@ int Parser_meth_parseheaptype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp693 = (void*)(__ok);
+  void* __maia_logical_tmp775 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp693 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp693)) {
+  if ((((__maia_logical_tmp775 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp775)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -47368,8 +46334,8 @@ int Parser_meth_parsereftype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp694 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp694 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp694)) {
+          void* __maia_logical_tmp776 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp776 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp776)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -47383,11 +46349,11 @@ int Parser_meth_parsereftype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp695 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp777 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp695 != 0)) ? 1 : __maia_logical_tmp695)) {
+  if ((((__maia_logical_tmp777 != 0)) ? 1 : __maia_logical_tmp777)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "reftype", self->position);
     }
@@ -47415,14 +46381,14 @@ int Parser_meth_parsereftype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp696 = (void*)(__ok);
-      if ((((__maia_logical_tmp696 != 0)) ? 1 : __maia_logical_tmp696)) {
+      void* __maia_logical_tmp778 = (void*)(__ok);
+      if ((((__maia_logical_tmp778 != 0)) ? 1 : __maia_logical_tmp778)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "reftype", self->position);
         }
       }
-      void* __maia_logical_tmp697 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp697 != 0)) ? 1 : __maia_logical_tmp697)) {
+      void* __maia_logical_tmp779 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp779 != 0)) ? 1 : __maia_logical_tmp779)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "reftype", self->position);
         }
@@ -47433,11 +46399,11 @@ int Parser_meth_parsereftype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp698 = (void*)(__ok);
+  void* __maia_logical_tmp780 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp698 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp698)) {
+  if ((((__maia_logical_tmp780 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp780)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -47629,8 +46595,8 @@ int Parser_meth_parsevalueType__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp699 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp699 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp699)) {
+          void* __maia_logical_tmp781 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp781 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp781)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -47644,11 +46610,11 @@ int Parser_meth_parsevalueType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp700 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp782 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp700 != 0)) ? 1 : __maia_logical_tmp700)) {
+  if ((((__maia_logical_tmp782 != 0)) ? 1 : __maia_logical_tmp782)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "valueType", self->position);
     }
@@ -47676,14 +46642,14 @@ int Parser_meth_parsevalueType__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp701 = (void*)(__ok);
-      if ((((__maia_logical_tmp701 != 0)) ? 1 : __maia_logical_tmp701)) {
+      void* __maia_logical_tmp783 = (void*)(__ok);
+      if ((((__maia_logical_tmp783 != 0)) ? 1 : __maia_logical_tmp783)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "valueType", self->position);
         }
       }
-      void* __maia_logical_tmp702 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp702 != 0)) ? 1 : __maia_logical_tmp702)) {
+      void* __maia_logical_tmp784 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp784 != 0)) ? 1 : __maia_logical_tmp784)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "valueType", self->position);
         }
@@ -47694,11 +46660,11 @@ int Parser_meth_parsevalueType__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp703 = (void*)(__ok);
+  void* __maia_logical_tmp785 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp703 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp703)) {
+  if ((((__maia_logical_tmp785 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp785)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -47904,8 +46870,8 @@ int Parser_meth_parseid__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp704 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp704 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp704)) {
+          void* __maia_logical_tmp786 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp786 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp786)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -47919,11 +46885,11 @@ int Parser_meth_parseid__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp705 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp787 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp705 != 0)) ? 1 : __maia_logical_tmp705)) {
+  if ((((__maia_logical_tmp787 != 0)) ? 1 : __maia_logical_tmp787)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "id", self->position);
     }
@@ -47951,14 +46917,14 @@ int Parser_meth_parseid__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp706 = (void*)(__ok);
-      if ((((__maia_logical_tmp706 != 0)) ? 1 : __maia_logical_tmp706)) {
+      void* __maia_logical_tmp788 = (void*)(__ok);
+      if ((((__maia_logical_tmp788 != 0)) ? 1 : __maia_logical_tmp788)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "id", self->position);
         }
       }
-      void* __maia_logical_tmp707 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp707 != 0)) ? 1 : __maia_logical_tmp707)) {
+      void* __maia_logical_tmp789 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp789 != 0)) ? 1 : __maia_logical_tmp789)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "id", self->position);
         }
@@ -47969,11 +46935,11 @@ int Parser_meth_parseid__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp708 = (void*)(__ok);
+  void* __maia_logical_tmp790 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp708 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp708)) {
+  if ((((__maia_logical_tmp790 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp790)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48027,8 +46993,8 @@ int Parser_meth_parseindex__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp709 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp709 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp709)) {
+          void* __maia_logical_tmp791 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp791 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp791)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48042,11 +47008,11 @@ int Parser_meth_parseindex__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp710 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp792 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp710 != 0)) ? 1 : __maia_logical_tmp710)) {
+  if ((((__maia_logical_tmp792 != 0)) ? 1 : __maia_logical_tmp792)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "index", self->position);
     }
@@ -48074,14 +47040,14 @@ int Parser_meth_parseindex__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp711 = (void*)(__ok);
-      if ((((__maia_logical_tmp711 != 0)) ? 1 : __maia_logical_tmp711)) {
+      void* __maia_logical_tmp793 = (void*)(__ok);
+      if ((((__maia_logical_tmp793 != 0)) ? 1 : __maia_logical_tmp793)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "index", self->position);
         }
       }
-      void* __maia_logical_tmp712 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp712 != 0)) ? 1 : __maia_logical_tmp712)) {
+      void* __maia_logical_tmp794 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp794 != 0)) ? 1 : __maia_logical_tmp794)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "index", self->position);
         }
@@ -48092,11 +47058,11 @@ int Parser_meth_parseindex__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp713 = (void*)(__ok);
+  void* __maia_logical_tmp795 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp713 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp713)) {
+  if ((((__maia_logical_tmp795 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp795)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48202,8 +47168,8 @@ int Parser_meth_parsetypeidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp714 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp714 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp714)) {
+          void* __maia_logical_tmp796 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp796 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp796)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48217,11 +47183,11 @@ int Parser_meth_parsetypeidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp715 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp797 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp715 != 0)) ? 1 : __maia_logical_tmp715)) {
+  if ((((__maia_logical_tmp797 != 0)) ? 1 : __maia_logical_tmp797)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "typeidx", self->position);
     }
@@ -48249,14 +47215,14 @@ int Parser_meth_parsetypeidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp716 = (void*)(__ok);
-      if ((((__maia_logical_tmp716 != 0)) ? 1 : __maia_logical_tmp716)) {
+      void* __maia_logical_tmp798 = (void*)(__ok);
+      if ((((__maia_logical_tmp798 != 0)) ? 1 : __maia_logical_tmp798)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "typeidx", self->position);
         }
       }
-      void* __maia_logical_tmp717 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp717 != 0)) ? 1 : __maia_logical_tmp717)) {
+      void* __maia_logical_tmp799 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp799 != 0)) ? 1 : __maia_logical_tmp799)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "typeidx", self->position);
         }
@@ -48267,11 +47233,11 @@ int Parser_meth_parsetypeidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp718 = (void*)(__ok);
+  void* __maia_logical_tmp800 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp718 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp718)) {
+  if ((((__maia_logical_tmp800 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp800)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48325,8 +47291,8 @@ int Parser_meth_parsefuncidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp719 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp719 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp719)) {
+          void* __maia_logical_tmp801 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp801 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp801)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48340,11 +47306,11 @@ int Parser_meth_parsefuncidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp720 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp802 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp720 != 0)) ? 1 : __maia_logical_tmp720)) {
+  if ((((__maia_logical_tmp802 != 0)) ? 1 : __maia_logical_tmp802)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "funcidx", self->position);
     }
@@ -48372,14 +47338,14 @@ int Parser_meth_parsefuncidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp721 = (void*)(__ok);
-      if ((((__maia_logical_tmp721 != 0)) ? 1 : __maia_logical_tmp721)) {
+      void* __maia_logical_tmp803 = (void*)(__ok);
+      if ((((__maia_logical_tmp803 != 0)) ? 1 : __maia_logical_tmp803)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "funcidx", self->position);
         }
       }
-      void* __maia_logical_tmp722 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp722 != 0)) ? 1 : __maia_logical_tmp722)) {
+      void* __maia_logical_tmp804 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp804 != 0)) ? 1 : __maia_logical_tmp804)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "funcidx", self->position);
         }
@@ -48390,11 +47356,11 @@ int Parser_meth_parsefuncidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp723 = (void*)(__ok);
+  void* __maia_logical_tmp805 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp723 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp723)) {
+  if ((((__maia_logical_tmp805 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp805)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48448,8 +47414,8 @@ int Parser_meth_parsetableidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp724 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp724 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp724)) {
+          void* __maia_logical_tmp806 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp806 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp806)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48463,11 +47429,11 @@ int Parser_meth_parsetableidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp725 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp807 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp725 != 0)) ? 1 : __maia_logical_tmp725)) {
+  if ((((__maia_logical_tmp807 != 0)) ? 1 : __maia_logical_tmp807)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tableidx", self->position);
     }
@@ -48495,14 +47461,14 @@ int Parser_meth_parsetableidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp726 = (void*)(__ok);
-      if ((((__maia_logical_tmp726 != 0)) ? 1 : __maia_logical_tmp726)) {
+      void* __maia_logical_tmp808 = (void*)(__ok);
+      if ((((__maia_logical_tmp808 != 0)) ? 1 : __maia_logical_tmp808)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tableidx", self->position);
         }
       }
-      void* __maia_logical_tmp727 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp727 != 0)) ? 1 : __maia_logical_tmp727)) {
+      void* __maia_logical_tmp809 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp809 != 0)) ? 1 : __maia_logical_tmp809)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tableidx", self->position);
         }
@@ -48513,11 +47479,11 @@ int Parser_meth_parsetableidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp728 = (void*)(__ok);
+  void* __maia_logical_tmp810 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp728 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp728)) {
+  if ((((__maia_logical_tmp810 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp810)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48571,8 +47537,8 @@ int Parser_meth_parsememidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp729 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp729 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp729)) {
+          void* __maia_logical_tmp811 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp811 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp811)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48586,11 +47552,11 @@ int Parser_meth_parsememidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp730 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp812 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp730 != 0)) ? 1 : __maia_logical_tmp730)) {
+  if ((((__maia_logical_tmp812 != 0)) ? 1 : __maia_logical_tmp812)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memidx", self->position);
     }
@@ -48618,14 +47584,14 @@ int Parser_meth_parsememidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp731 = (void*)(__ok);
-      if ((((__maia_logical_tmp731 != 0)) ? 1 : __maia_logical_tmp731)) {
+      void* __maia_logical_tmp813 = (void*)(__ok);
+      if ((((__maia_logical_tmp813 != 0)) ? 1 : __maia_logical_tmp813)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memidx", self->position);
         }
       }
-      void* __maia_logical_tmp732 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp732 != 0)) ? 1 : __maia_logical_tmp732)) {
+      void* __maia_logical_tmp814 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp814 != 0)) ? 1 : __maia_logical_tmp814)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memidx", self->position);
         }
@@ -48636,11 +47602,11 @@ int Parser_meth_parsememidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp733 = (void*)(__ok);
+  void* __maia_logical_tmp815 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp733 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp733)) {
+  if ((((__maia_logical_tmp815 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp815)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48694,8 +47660,8 @@ int Parser_meth_parsetagidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp734 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp734 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp734)) {
+          void* __maia_logical_tmp816 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp816 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp816)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48709,11 +47675,11 @@ int Parser_meth_parsetagidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp735 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp817 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp735 != 0)) ? 1 : __maia_logical_tmp735)) {
+  if ((((__maia_logical_tmp817 != 0)) ? 1 : __maia_logical_tmp817)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "tagidx", self->position);
     }
@@ -48741,14 +47707,14 @@ int Parser_meth_parsetagidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp736 = (void*)(__ok);
-      if ((((__maia_logical_tmp736 != 0)) ? 1 : __maia_logical_tmp736)) {
+      void* __maia_logical_tmp818 = (void*)(__ok);
+      if ((((__maia_logical_tmp818 != 0)) ? 1 : __maia_logical_tmp818)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "tagidx", self->position);
         }
       }
-      void* __maia_logical_tmp737 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp737 != 0)) ? 1 : __maia_logical_tmp737)) {
+      void* __maia_logical_tmp819 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp819 != 0)) ? 1 : __maia_logical_tmp819)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "tagidx", self->position);
         }
@@ -48759,11 +47725,11 @@ int Parser_meth_parsetagidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp738 = (void*)(__ok);
+  void* __maia_logical_tmp820 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp738 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp738)) {
+  if ((((__maia_logical_tmp820 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp820)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48817,8 +47783,8 @@ int Parser_meth_parseelemidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp739 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp739 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp739)) {
+          void* __maia_logical_tmp821 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp821 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp821)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48832,11 +47798,11 @@ int Parser_meth_parseelemidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp740 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp822 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp740 != 0)) ? 1 : __maia_logical_tmp740)) {
+  if ((((__maia_logical_tmp822 != 0)) ? 1 : __maia_logical_tmp822)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "elemidx", self->position);
     }
@@ -48864,14 +47830,14 @@ int Parser_meth_parseelemidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp741 = (void*)(__ok);
-      if ((((__maia_logical_tmp741 != 0)) ? 1 : __maia_logical_tmp741)) {
+      void* __maia_logical_tmp823 = (void*)(__ok);
+      if ((((__maia_logical_tmp823 != 0)) ? 1 : __maia_logical_tmp823)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "elemidx", self->position);
         }
       }
-      void* __maia_logical_tmp742 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp742 != 0)) ? 1 : __maia_logical_tmp742)) {
+      void* __maia_logical_tmp824 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp824 != 0)) ? 1 : __maia_logical_tmp824)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "elemidx", self->position);
         }
@@ -48882,11 +47848,11 @@ int Parser_meth_parseelemidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp743 = (void*)(__ok);
+  void* __maia_logical_tmp825 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp743 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp743)) {
+  if ((((__maia_logical_tmp825 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp825)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -48940,8 +47906,8 @@ int Parser_meth_parsedataidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp744 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp744 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp744)) {
+          void* __maia_logical_tmp826 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp826 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp826)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -48955,11 +47921,11 @@ int Parser_meth_parsedataidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp745 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp827 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp745 != 0)) ? 1 : __maia_logical_tmp745)) {
+  if ((((__maia_logical_tmp827 != 0)) ? 1 : __maia_logical_tmp827)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "dataidx", self->position);
     }
@@ -48987,14 +47953,14 @@ int Parser_meth_parsedataidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp746 = (void*)(__ok);
-      if ((((__maia_logical_tmp746 != 0)) ? 1 : __maia_logical_tmp746)) {
+      void* __maia_logical_tmp828 = (void*)(__ok);
+      if ((((__maia_logical_tmp828 != 0)) ? 1 : __maia_logical_tmp828)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "dataidx", self->position);
         }
       }
-      void* __maia_logical_tmp747 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp747 != 0)) ? 1 : __maia_logical_tmp747)) {
+      void* __maia_logical_tmp829 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp829 != 0)) ? 1 : __maia_logical_tmp829)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "dataidx", self->position);
         }
@@ -49005,11 +47971,11 @@ int Parser_meth_parsedataidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp748 = (void*)(__ok);
+  void* __maia_logical_tmp830 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp748 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp748)) {
+  if ((((__maia_logical_tmp830 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp830)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -49063,8 +48029,8 @@ int Parser_meth_parselabelidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp749 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp749 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp749)) {
+          void* __maia_logical_tmp831 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp831 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp831)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -49078,11 +48044,11 @@ int Parser_meth_parselabelidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp750 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp832 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp750 != 0)) ? 1 : __maia_logical_tmp750)) {
+  if ((((__maia_logical_tmp832 != 0)) ? 1 : __maia_logical_tmp832)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "labelidx", self->position);
     }
@@ -49110,14 +48076,14 @@ int Parser_meth_parselabelidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp751 = (void*)(__ok);
-      if ((((__maia_logical_tmp751 != 0)) ? 1 : __maia_logical_tmp751)) {
+      void* __maia_logical_tmp833 = (void*)(__ok);
+      if ((((__maia_logical_tmp833 != 0)) ? 1 : __maia_logical_tmp833)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "labelidx", self->position);
         }
       }
-      void* __maia_logical_tmp752 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp752 != 0)) ? 1 : __maia_logical_tmp752)) {
+      void* __maia_logical_tmp834 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp834 != 0)) ? 1 : __maia_logical_tmp834)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "labelidx", self->position);
         }
@@ -49128,11 +48094,11 @@ int Parser_meth_parselabelidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp753 = (void*)(__ok);
+  void* __maia_logical_tmp835 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp753 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp753)) {
+  if ((((__maia_logical_tmp835 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp835)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -49186,8 +48152,8 @@ int Parser_meth_parsefieldidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp754 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp754 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp754)) {
+          void* __maia_logical_tmp836 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp836 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp836)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -49201,11 +48167,11 @@ int Parser_meth_parsefieldidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp755 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp837 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp755 != 0)) ? 1 : __maia_logical_tmp755)) {
+  if ((((__maia_logical_tmp837 != 0)) ? 1 : __maia_logical_tmp837)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "fieldidx", self->position);
     }
@@ -49233,14 +48199,14 @@ int Parser_meth_parsefieldidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp756 = (void*)(__ok);
-      if ((((__maia_logical_tmp756 != 0)) ? 1 : __maia_logical_tmp756)) {
+      void* __maia_logical_tmp838 = (void*)(__ok);
+      if ((((__maia_logical_tmp838 != 0)) ? 1 : __maia_logical_tmp838)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "fieldidx", self->position);
         }
       }
-      void* __maia_logical_tmp757 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp757 != 0)) ? 1 : __maia_logical_tmp757)) {
+      void* __maia_logical_tmp839 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp839 != 0)) ? 1 : __maia_logical_tmp839)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "fieldidx", self->position);
         }
@@ -49251,11 +48217,11 @@ int Parser_meth_parsefieldidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp758 = (void*)(__ok);
+  void* __maia_logical_tmp840 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp758 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp758)) {
+  if ((((__maia_logical_tmp840 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp840)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -49309,8 +48275,8 @@ int Parser_meth_parsesignedNat__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp759 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp759 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp759)) {
+          void* __maia_logical_tmp841 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp841 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp841)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -49324,11 +48290,11 @@ int Parser_meth_parsesignedNat__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp760 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp842 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp760 != 0)) ? 1 : __maia_logical_tmp760)) {
+  if ((((__maia_logical_tmp842 != 0)) ? 1 : __maia_logical_tmp842)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "signedNat", self->position);
     }
@@ -49356,14 +48322,14 @@ int Parser_meth_parsesignedNat__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp761 = (void*)(__ok);
-      if ((((__maia_logical_tmp761 != 0)) ? 1 : __maia_logical_tmp761)) {
+      void* __maia_logical_tmp843 = (void*)(__ok);
+      if ((((__maia_logical_tmp843 != 0)) ? 1 : __maia_logical_tmp843)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "signedNat", self->position);
         }
       }
-      void* __maia_logical_tmp762 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp762 != 0)) ? 1 : __maia_logical_tmp762)) {
+      void* __maia_logical_tmp844 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp844 != 0)) ? 1 : __maia_logical_tmp844)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "signedNat", self->position);
         }
@@ -49374,11 +48340,11 @@ int Parser_meth_parsesignedNat__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp763 = (void*)(__ok);
+  void* __maia_logical_tmp845 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp763 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp763)) {
+  if ((((__maia_logical_tmp845 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp845)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -49493,8 +48459,8 @@ int Parser_meth_parsent__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp764 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp764 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp764)) {
+          void* __maia_logical_tmp846 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp846 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp846)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -49508,11 +48474,11 @@ int Parser_meth_parsent__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp765 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp847 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp765 != 0)) ? 1 : __maia_logical_tmp765)) {
+  if ((((__maia_logical_tmp847 != 0)) ? 1 : __maia_logical_tmp847)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "nt", self->position);
     }
@@ -49540,14 +48506,14 @@ int Parser_meth_parsent__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp766 = (void*)(__ok);
-      if ((((__maia_logical_tmp766 != 0)) ? 1 : __maia_logical_tmp766)) {
+      void* __maia_logical_tmp848 = (void*)(__ok);
+      if ((((__maia_logical_tmp848 != 0)) ? 1 : __maia_logical_tmp848)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "nt", self->position);
         }
       }
-      void* __maia_logical_tmp767 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp767 != 0)) ? 1 : __maia_logical_tmp767)) {
+      void* __maia_logical_tmp849 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp849 != 0)) ? 1 : __maia_logical_tmp849)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "nt", self->position);
         }
@@ -49558,11 +48524,11 @@ int Parser_meth_parsent__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp768 = (void*)(__ok);
+  void* __maia_logical_tmp850 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp768 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp768)) {
+  if ((((__maia_logical_tmp850 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp850)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -49718,8 +48684,8 @@ int Parser_meth_parsesz__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp769 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp769 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp769)) {
+          void* __maia_logical_tmp851 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp851 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp851)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -49733,11 +48699,11 @@ int Parser_meth_parsesz__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp770 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp852 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp770 != 0)) ? 1 : __maia_logical_tmp770)) {
+  if ((((__maia_logical_tmp852 != 0)) ? 1 : __maia_logical_tmp852)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "sz", self->position);
     }
@@ -49765,14 +48731,14 @@ int Parser_meth_parsesz__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp771 = (void*)(__ok);
-      if ((((__maia_logical_tmp771 != 0)) ? 1 : __maia_logical_tmp771)) {
+      void* __maia_logical_tmp853 = (void*)(__ok);
+      if ((((__maia_logical_tmp853 != 0)) ? 1 : __maia_logical_tmp853)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "sz", self->position);
         }
       }
-      void* __maia_logical_tmp772 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp772 != 0)) ? 1 : __maia_logical_tmp772)) {
+      void* __maia_logical_tmp854 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp854 != 0)) ? 1 : __maia_logical_tmp854)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "sz", self->position);
         }
@@ -49783,11 +48749,11 @@ int Parser_meth_parsesz__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp773 = (void*)(__ok);
+  void* __maia_logical_tmp855 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp773 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp773)) {
+  if ((((__maia_logical_tmp855 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp855)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -49841,8 +48807,8 @@ int Parser_meth_parsesx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp774 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp774 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp774)) {
+          void* __maia_logical_tmp856 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp856 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp856)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -49856,11 +48822,11 @@ int Parser_meth_parsesx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp775 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp857 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp775 != 0)) ? 1 : __maia_logical_tmp775)) {
+  if ((((__maia_logical_tmp857 != 0)) ? 1 : __maia_logical_tmp857)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "sx", self->position);
     }
@@ -49888,14 +48854,14 @@ int Parser_meth_parsesx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp776 = (void*)(__ok);
-      if ((((__maia_logical_tmp776 != 0)) ? 1 : __maia_logical_tmp776)) {
+      void* __maia_logical_tmp858 = (void*)(__ok);
+      if ((((__maia_logical_tmp858 != 0)) ? 1 : __maia_logical_tmp858)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "sx", self->position);
         }
       }
-      void* __maia_logical_tmp777 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp777 != 0)) ? 1 : __maia_logical_tmp777)) {
+      void* __maia_logical_tmp859 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp859 != 0)) ? 1 : __maia_logical_tmp859)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "sx", self->position);
         }
@@ -49906,11 +48872,11 @@ int Parser_meth_parsesx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp778 = (void*)(__ok);
+  void* __maia_logical_tmp860 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp778 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp778)) {
+  if ((((__maia_logical_tmp860 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp860)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -50016,8 +48982,8 @@ int Parser_meth_parselimits__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp779 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp779 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp779)) {
+          void* __maia_logical_tmp861 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp861 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp861)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -50031,11 +48997,11 @@ int Parser_meth_parselimits__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp780 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp862 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp780 != 0)) ? 1 : __maia_logical_tmp780)) {
+  if ((((__maia_logical_tmp862 != 0)) ? 1 : __maia_logical_tmp862)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "limits", self->position);
     }
@@ -50063,14 +49029,14 @@ int Parser_meth_parselimits__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp781 = (void*)(__ok);
-      if ((((__maia_logical_tmp781 != 0)) ? 1 : __maia_logical_tmp781)) {
+      void* __maia_logical_tmp863 = (void*)(__ok);
+      if ((((__maia_logical_tmp863 != 0)) ? 1 : __maia_logical_tmp863)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "limits", self->position);
         }
       }
-      void* __maia_logical_tmp782 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp782 != 0)) ? 1 : __maia_logical_tmp782)) {
+      void* __maia_logical_tmp864 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp864 != 0)) ? 1 : __maia_logical_tmp864)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "limits", self->position);
         }
@@ -50081,11 +49047,11 @@ int Parser_meth_parselimits__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp783 = (void*)(__ok);
+  void* __maia_logical_tmp865 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp783 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp783)) {
+  if ((((__maia_logical_tmp865 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp865)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -50156,8 +49122,8 @@ int Parser_meth_parseaddrtype__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp784 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp784 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp784)) {
+          void* __maia_logical_tmp866 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp866 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp866)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -50171,11 +49137,11 @@ int Parser_meth_parseaddrtype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp785 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp867 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp785 != 0)) ? 1 : __maia_logical_tmp785)) {
+  if ((((__maia_logical_tmp867 != 0)) ? 1 : __maia_logical_tmp867)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "addrtype", self->position);
     }
@@ -50203,14 +49169,14 @@ int Parser_meth_parseaddrtype__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp786 = (void*)(__ok);
-      if ((((__maia_logical_tmp786 != 0)) ? 1 : __maia_logical_tmp786)) {
+      void* __maia_logical_tmp868 = (void*)(__ok);
+      if ((((__maia_logical_tmp868 != 0)) ? 1 : __maia_logical_tmp868)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "addrtype", self->position);
         }
       }
-      void* __maia_logical_tmp787 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp787 != 0)) ? 1 : __maia_logical_tmp787)) {
+      void* __maia_logical_tmp869 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp869 != 0)) ? 1 : __maia_logical_tmp869)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "addrtype", self->position);
         }
@@ -50221,11 +49187,11 @@ int Parser_meth_parseaddrtype__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp788 = (void*)(__ok);
+  void* __maia_logical_tmp870 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp788 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp788)) {
+  if ((((__maia_logical_tmp870 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp870)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -50331,8 +49297,8 @@ int Parser_meth_parsememarg__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp789 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp789 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp789)) {
+          void* __maia_logical_tmp871 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp871 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp871)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -50346,11 +49312,11 @@ int Parser_meth_parsememarg__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp790 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp872 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp790 != 0)) ? 1 : __maia_logical_tmp790)) {
+  if ((((__maia_logical_tmp872 != 0)) ? 1 : __maia_logical_tmp872)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "memarg", self->position);
     }
@@ -50378,14 +49344,14 @@ int Parser_meth_parsememarg__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp791 = (void*)(__ok);
-      if ((((__maia_logical_tmp791 != 0)) ? 1 : __maia_logical_tmp791)) {
+      void* __maia_logical_tmp873 = (void*)(__ok);
+      if ((((__maia_logical_tmp873 != 0)) ? 1 : __maia_logical_tmp873)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "memarg", self->position);
         }
       }
-      void* __maia_logical_tmp792 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp792 != 0)) ? 1 : __maia_logical_tmp792)) {
+      void* __maia_logical_tmp874 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp874 != 0)) ? 1 : __maia_logical_tmp874)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "memarg", self->position);
         }
@@ -50396,11 +49362,11 @@ int Parser_meth_parsememarg__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp793 = (void*)(__ok);
+  void* __maia_logical_tmp875 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp793 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp793)) {
+  if ((((__maia_logical_tmp875 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp875)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -50621,8 +49587,8 @@ int Parser_meth_parselaneidx__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp794 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp794 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp794)) {
+          void* __maia_logical_tmp876 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp876 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp876)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -50636,11 +49602,11 @@ int Parser_meth_parselaneidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp795 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp877 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp795 != 0)) ? 1 : __maia_logical_tmp795)) {
+  if ((((__maia_logical_tmp877 != 0)) ? 1 : __maia_logical_tmp877)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "laneidx", self->position);
     }
@@ -50668,14 +49634,14 @@ int Parser_meth_parselaneidx__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp796 = (void*)(__ok);
-      if ((((__maia_logical_tmp796 != 0)) ? 1 : __maia_logical_tmp796)) {
+      void* __maia_logical_tmp878 = (void*)(__ok);
+      if ((((__maia_logical_tmp878 != 0)) ? 1 : __maia_logical_tmp878)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "laneidx", self->position);
         }
       }
-      void* __maia_logical_tmp797 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp797 != 0)) ? 1 : __maia_logical_tmp797)) {
+      void* __maia_logical_tmp879 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp879 != 0)) ? 1 : __maia_logical_tmp879)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "laneidx", self->position);
         }
@@ -50686,11 +49652,11 @@ int Parser_meth_parselaneidx__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp798 = (void*)(__ok);
+  void* __maia_logical_tmp880 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp798 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp798)) {
+  if ((((__maia_logical_tmp880 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp880)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -50744,8 +49710,8 @@ int Parser_meth_parseexpr__pv(Parser* self) {
       if (((__memoHit) != 0)) {
         {
           self->position = maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"endPos");
-          void* __maia_logical_tmp799 = (void*)(self->eventHandler);
-          if ((((__maia_logical_tmp799 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp799)) {
+          void* __maia_logical_tmp881 = (void*)(self->eventHandler);
+          if ((((__maia_logical_tmp881 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node") : __maia_logical_tmp881)) {
             {
               __this__eventHandler__appendNode(maia_runtime_value_get_property__pvpv((void*)(__memoHit), (void*)"node"));
             }
@@ -50759,11 +49725,11 @@ int Parser_meth_parseexpr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp800 = (void*)(self->eventHandler);
+  void* __maia_logical_tmp882 = (void*)(self->eventHandler);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp800 != 0)) ? 1 : __maia_logical_tmp800)) {
+  if ((((__maia_logical_tmp882 != 0)) ? 1 : __maia_logical_tmp882)) {
     {
       ptcStartNonterminal__pvpvpv(self->eventHandler, "expr", self->position);
     }
@@ -50791,14 +49757,14 @@ int Parser_meth_parseexpr__pv(Parser* self) {
   }
   if (self->eventHandler) {
     {
-      void* __maia_logical_tmp801 = (void*)(__ok);
-      if ((((__maia_logical_tmp801 != 0)) ? 1 : __maia_logical_tmp801)) {
+      void* __maia_logical_tmp883 = (void*)(__ok);
+      if ((((__maia_logical_tmp883 != 0)) ? 1 : __maia_logical_tmp883)) {
         {
           ptcEndNonterminal__pvpvpv(self->eventHandler, "expr", self->position);
         }
       }
-      void* __maia_logical_tmp802 = (void*)(!((int)(__ok)));
-      if ((((__maia_logical_tmp802 != 0)) ? 1 : __maia_logical_tmp802)) {
+      void* __maia_logical_tmp884 = (void*)(!((int)(__ok)));
+      if ((((__maia_logical_tmp884 != 0)) ? 1 : __maia_logical_tmp884)) {
         {
           ptcAbortNonterminal__pvpvpv(self->eventHandler, "expr", self->position);
         }
@@ -50809,11 +49775,11 @@ int Parser_meth_parseexpr__pv(Parser* self) {
     return 0;
   }
   {
-  void* __maia_logical_tmp803 = (void*)(__ok);
+  void* __maia_logical_tmp885 = (void*)(__ok);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp803 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp803)) {
+  if ((((__maia_logical_tmp885 != 0)) ? self->_canMemoSuccess : __maia_logical_tmp885)) {
     {
       if (maia_runtime_value_get_property__pvpv((void*)(self->successMemo), (void*)"size") > 200000) {
         {
@@ -50895,12 +49861,12 @@ int WATParser_meth_parse__pvi(WATParser* self, int inputLabel) {
   {
   char* err = (char*)__exc_data();
   __exc_clear();
-  void* __maia_logical_tmp804 = (void*)(err);
-  void* __maia_logical_tmp805 = (void*)(err);
-  const void* message = (((((__maia_logical_tmp805 != 0)) ? err : __maia_logical_tmp805)) ? (err) : (maia_console_to_cstr_ptr__pv((void*)(err))));
+  void* __maia_logical_tmp886 = (void*)(err);
+  void* __maia_logical_tmp887 = (void*)(err);
+  const void* message = (((((__maia_logical_tmp887 != 0)) ? err : __maia_logical_tmp887)) ? (err) : (maia_console_to_cstr_ptr__pv((void*)(err))));
   const void* offset = extractOffsetFromError__pvpv(err, parser);
-  double __maia_logical_tmp806 = (double)(((offset) == 0));
-  if ((((__maia_logical_tmp806 != 0)) ? __maia_logical_tmp806 : maia_runtime_value_length__pv((void*)(self->input)) == 0))
+  double __maia_logical_tmp888 = (double)(((offset) == 0));
+  if ((((__maia_logical_tmp888 != 0)) ? __maia_logical_tmp888 : maia_runtime_value_length__pv((void*)(self->input)) == 0))
   {
   {
   const char* __maia_tpl_86 = maia_console_to_cstr_ptr__pv((void*)(inputLabel));
@@ -50952,8 +49918,8 @@ int WatAssembler_meth_assemble__pvi(WatAssembler* self, int sourceWat) {
   {
   {
   const void* split = splitModuleFunctionsForStreaming__pv(normalizedWat);
-  void* __maia_logical_tmp807 = (void*)(split);
-  if ((((__maia_logical_tmp807 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(split), (void*)"rawFuncWats"))) > 0 : __maia_logical_tmp807))
+  void* __maia_logical_tmp889 = (void*)(split);
+  if ((((__maia_logical_tmp889 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(split), (void*)"rawFuncWats"))) > 0 : __maia_logical_tmp889))
   {
   {
   WATParser splitParser;
@@ -51068,16 +50034,16 @@ void WatAssembler_ctor_init_pv__pv(WatAssembler* self) {
 }
 
 int maia_closure_impl_1__pvi(void* __maia_env, int type) {
-  double __maia_logical_tmp808 = (double)(((unsigned long)((const char*)(long)(type)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("Name"))) >= 1024 && strcmp((const char*)(long)(type), maia_console_to_cstr_string__pv((const char*)("Name"))) == 0));
+  double __maia_logical_tmp890 = (double)(((unsigned long)((const char*)(long)(type)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("Name"))) >= 1024 && strcmp((const char*)(long)(type), maia_console_to_cstr_string__pv((const char*)("Name"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp809 = (double)((((__maia_logical_tmp808 != 0)) ? __maia_logical_tmp808 : ((unsigned long)((const char*)(long)(type)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("NameChar"))) >= 1024 && strcmp((const char*)(long)(type), maia_console_to_cstr_string__pv((const char*)("NameChar"))) == 0)));
+  double __maia_logical_tmp891 = (double)((((__maia_logical_tmp890 != 0)) ? __maia_logical_tmp890 : ((unsigned long)((const char*)(long)(type)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("NameChar"))) >= 1024 && strcmp((const char*)(long)(type), maia_console_to_cstr_string__pv((const char*)("NameChar"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp809 != 0)) ? __maia_logical_tmp809 : ((unsigned long)((const char*)(long)(type)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("NameStartChar"))) >= 1024 && strcmp((const char*)(long)(type), maia_console_to_cstr_string__pv((const char*)("NameStartChar"))) == 0)));
+  return (int)((((__maia_logical_tmp891 != 0)) ? __maia_logical_tmp891 : ((unsigned long)((const char*)(long)(type)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("NameStartChar"))) >= 1024 && strcmp((const char*)(long)(type), maia_console_to_cstr_string__pv((const char*)("NameStartChar"))) == 0)));
   }
 }
 
@@ -51116,16 +50082,16 @@ int maia_closure_impl_6__pvi(void* __maia_env, int candidate) {
 }
 
 int maia_closure_impl_7__pvii(void* __maia_env, int seg, int allowHex) {
-  void* __maia_logical_tmp810 = (void*)(!((int)(seg)));
+  void* __maia_logical_tmp892 = (void*)(!((int)(seg)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp811 = (void*)((((__maia_logical_tmp810 != 0)) ? __maia_logical_tmp810 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(0))), maia_console_to_cstr_string__pv((const char*)("_"))) == 0)));
+  void* __maia_logical_tmp893 = (void*)((((__maia_logical_tmp892 != 0)) ? __maia_logical_tmp892 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(0))), maia_console_to_cstr_string__pv((const char*)("_"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp811 != 0)) ? __maia_logical_tmp811 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(maia_runtime_value_length__pv((void*)(seg)) - 1)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(maia_runtime_value_length__pv((void*)(seg)) - 1))), maia_console_to_cstr_string__pv((const char*)("_"))) == 0))) {
+  if ((((__maia_logical_tmp893 != 0)) ? __maia_logical_tmp893 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(maia_runtime_value_length__pv((void*)(seg)) - 1)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("_"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(seg), (int)(maia_runtime_value_length__pv((void*)(seg)) - 1))), maia_console_to_cstr_string__pv((const char*)("_"))) == 0))) {
     return (int)(0);
   }
   if (__exc_active()) {
@@ -51142,18 +50108,18 @@ int maia_closure_impl_7__pvii(void* __maia_env, int seg, int allowHex) {
         }
       }
       else {
-double __maia_logical_tmp812 = (double)(ch >= 48);
-        if ((((__maia_logical_tmp812 != 0)) ? ch <= 57 : __maia_logical_tmp812)) {
+double __maia_logical_tmp894 = (double)(ch >= 48);
+        if ((((__maia_logical_tmp894 != 0)) ? ch <= 57 : __maia_logical_tmp894)) {
           {
             
           }
         }
         else {
-double __maia_logical_tmp813 = (double)(ch >= 65);
-double __maia_logical_tmp814 = (double)(ch >= 97);
-          double __maia_logical_tmp815 = (double)((((__maia_logical_tmp813 != 0)) ? ch <= 70 : __maia_logical_tmp813));
-          void* __maia_logical_tmp816 = (void*)(allowHex);
-          if ((((__maia_logical_tmp816 != 0)) ? (((__maia_logical_tmp815 != 0)) ? __maia_logical_tmp815 : (((__maia_logical_tmp814 != 0)) ? ch <= 102 : __maia_logical_tmp814)) : __maia_logical_tmp816)) {
+double __maia_logical_tmp895 = (double)(ch >= 65);
+double __maia_logical_tmp896 = (double)(ch >= 97);
+          double __maia_logical_tmp897 = (double)((((__maia_logical_tmp895 != 0)) ? ch <= 70 : __maia_logical_tmp895));
+          void* __maia_logical_tmp898 = (void*)(allowHex);
+          if ((((__maia_logical_tmp898 != 0)) ? (((__maia_logical_tmp897 != 0)) ? __maia_logical_tmp897 : (((__maia_logical_tmp896 != 0)) ? ch <= 102 : __maia_logical_tmp896)) : __maia_logical_tmp898)) {
             {
               
             }
@@ -51248,32 +50214,32 @@ int maia_closure_impl_9__pvi(void* __maia_env, int n) {
 }
 
 int maia_closure_impl_10__pvi(void* __maia_env, int c) {
-  void* __maia_logical_tmp817 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
+  void* __maia_logical_tmp899 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp817 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), (const char*)("$")) : __maia_logical_tmp817));
+  return (int)((((__maia_logical_tmp899 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), (const char*)("$")) : __maia_logical_tmp899));
 }
 
 int maia_closure_impl_11__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp818 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp900 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp818 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp818));
+  return (int)((((__maia_logical_tmp900 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp900));
 }
 
 int maia_closure_impl_12__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp819 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp901 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp820 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
+  double __maia_logical_tmp902 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp820 != 0)) ? __maia_logical_tmp820 : (((__maia_logical_tmp819 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp819)));
+  return (int)((((__maia_logical_tmp902 != 0)) ? __maia_logical_tmp902 : (((__maia_logical_tmp901 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp901)));
   }
 }
 
@@ -51320,11 +50286,11 @@ int maia_closure_impl_18__pvi(void* __maia_env, int st) {
     return 0;
   }
   {
-  void* __maia_logical_tmp821 = (void*)(name);
+  void* __maia_logical_tmp903 = (void*)(name);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp821 != 0)) ? !((int)(maia_collection_has__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(__cap_ctx), (void*)"typeIds")), (long)(maia_runtime_value_get_property__pvpv((void*)(name), (void*)"text"))))) : __maia_logical_tmp821)) {
+  if ((((__maia_logical_tmp903 != 0)) ? !((int)(maia_collection_has__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(__cap_ctx), (void*)"typeIds")), (long)(maia_runtime_value_get_property__pvpv((void*)(name), (void*)"text"))))) : __maia_logical_tmp903)) {
     const char* __maia_tpl_106 = maia_console_to_cstr_ptr__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(name), (void*)"text")));
     const char* __maia_tpl_107 = maia_console_concat2__pvpv("Unknown supertype ", __maia_tpl_106);
     { __exc_throw(1, (void*)(__new__Error(__maia_tpl_107))); return 0; }
@@ -51412,32 +50378,32 @@ int maia_closure_impl_26__pvi(void* __maia_env, int t) {
 }
 
 int maia_closure_impl_27__pvi(void* __maia_env, int c) {
-  void* __maia_logical_tmp822 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
+  void* __maia_logical_tmp904 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp822 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), (const char*)("$")) : __maia_logical_tmp822));
+  return (int)((((__maia_logical_tmp904 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), (const char*)("$")) : __maia_logical_tmp904));
 }
 
 int maia_closure_impl_28__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp823 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp905 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp823 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp823));
+  return (int)((((__maia_logical_tmp905 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp905));
 }
 
 int maia_closure_impl_29__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp824 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp906 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp825 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
+  double __maia_logical_tmp907 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp825 != 0)) ? __maia_logical_tmp825 : (((__maia_logical_tmp824 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp824)));
+  return (int)((((__maia_logical_tmp907 != 0)) ? __maia_logical_tmp907 : (((__maia_logical_tmp906 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp906)));
   }
 }
 
@@ -51461,17 +50427,17 @@ int maia_closure_impl_32__pvi(void* __maia_env, int desc) {
   if (__exc_active()) return 0;
   int __cap_ctx = __maia_env_arr[0];
   int __cap_emitStorage = __maia_env_arr[1];
-  void* __maia_logical_tmp826 = (void*)(!((int)(desc)));
+  void* __maia_logical_tmp908 = (void*)(!((int)(desc)));
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp826 != 0)) ? __maia_logical_tmp826 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("func"))) == 0)))
+  if ((((__maia_logical_tmp908 != 0)) ? __maia_logical_tmp908 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("func"))) == 0)))
   {
   {
-  void* __maia_logical_tmp827 = (void*)(desc);
-  void* __maia_logical_tmp828 = (void*)(desc);
-  const void* params = (((((__maia_logical_tmp828 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"params") : __maia_logical_tmp828)) ? (maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"params")) : (maia_arr_literal0()));
-  void* __maia_logical_tmp829 = (void*)(desc);
-  void* __maia_logical_tmp830 = (void*)(desc);
-  const void* results = (((((__maia_logical_tmp830 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"results") : __maia_logical_tmp830)) ? (maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"results")) : (maia_arr_literal0()));
+  void* __maia_logical_tmp909 = (void*)(desc);
+  void* __maia_logical_tmp910 = (void*)(desc);
+  const void* params = (((((__maia_logical_tmp910 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"params") : __maia_logical_tmp910)) ? (maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"params")) : (maia_arr_literal0()));
+  void* __maia_logical_tmp911 = (void*)(desc);
+  void* __maia_logical_tmp912 = (void*)(desc);
+  const void* results = (((((__maia_logical_tmp912 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"results") : __maia_logical_tmp912)) ? (maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"results")) : (maia_arr_literal0()));
   void* __maia_arr_builder_tmp317 = maia_arr_builder_begin();
   void* __maia_arr_value_tmp218 = (void*)(bufFrom__pv(maia_arr_literal1__l((long)(0x60))));
   void* __maia_arr_builder_tmp318 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp317, (long)(__maia_arr_value_tmp218));
@@ -51494,9 +50460,9 @@ int maia_closure_impl_32__pvi(void* __maia_env, int desc) {
   if (((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("struct"))) == 0))
   {
   {
-  void* __maia_logical_tmp831 = (void*)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"fields"));
-  void* __maia_logical_tmp832 = (void*)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"fields"));
-  const void* fields = (((__maia_logical_tmp832 != 0)) ? __maia_logical_tmp832 : maia_arr_literal0());
+  void* __maia_logical_tmp913 = (void*)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"fields"));
+  void* __maia_logical_tmp914 = (void*)(maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"fields"));
+  const void* fields = (((__maia_logical_tmp914 != 0)) ? __maia_logical_tmp914 : maia_arr_literal0());
   void* __maia_arr_builder_tmp323 = maia_arr_builder_begin();
   void* __maia_arr_value_tmp219 = (void*)(bufFrom__pv(maia_arr_literal1__l((long)(0x5f))));
   void* __maia_arr_builder_tmp324 = maia_arr_builder_push_value__pvl(__maia_arr_builder_tmp323, (long)(__maia_arr_value_tmp219));
@@ -51573,17 +50539,17 @@ int maia_closure_impl_35__pvi(void* __maia_env, int desc) {
   }
   {
   int __cap_emitCompType = __maia_env_arr[0];
-  void* __maia_logical_tmp833 = (void*)(desc);
+  void* __maia_logical_tmp915 = (void*)(desc);
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp834 = (void*)(desc);
+  void* __maia_logical_tmp916 = (void*)(desc);
   if (__exc_active()) {
     return 0;
   }
   {
-  const void* st = (((((__maia_logical_tmp834 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"subtype") : __maia_logical_tmp834)) ? (maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"subtype")) : (maia_obj_literal2__pvlpvl((char*)"isFinal", (long)(1), (char*)"supertypes", (long)(maia_arr_literal0()))));
+  const void* st = (((((__maia_logical_tmp916 != 0)) ? maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"subtype") : __maia_logical_tmp916)) ? (maia_runtime_value_get_property__pvpv((void*)(desc), (void*)"subtype")) : (maia_obj_literal2__pvlpvl((char*)"isFinal", (long)(1), (char*)"supertypes", (long)(maia_arr_literal0()))));
   if (__exc_active()) {
     return 0;
   }
@@ -51599,11 +50565,11 @@ int maia_closure_impl_35__pvi(void* __maia_env, int desc) {
     return 0;
   }
   {
-  double __maia_logical_tmp835 = (double)(isFinal);
+  double __maia_logical_tmp917 = (double)(isFinal);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp835 != 0)) ? maia_runtime_value_length__pv((void*)(sups)) == 0 : __maia_logical_tmp835)) {
+  if ((((__maia_logical_tmp917 != 0)) ? maia_runtime_value_length__pv((void*)(sups)) == 0 : __maia_logical_tmp917)) {
     return (int)(comp);
   }
   if (__exc_active()) {
@@ -51661,24 +50627,24 @@ int maia_closure_impl_38__pvi(void* __maia_env, int t) {
 }
 
 int maia_closure_impl_39__pvi(void* __maia_env, int t) {
-  double __maia_logical_tmp836 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
+  double __maia_logical_tmp918 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp836 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp836));
+  return (int)((((__maia_logical_tmp918 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp918));
 }
 
 int maia_closure_impl_40__pvi(void* __maia_env, int n) {
-  double __maia_logical_tmp837 = (double)(((double)(long)((double)(long)(n)) == (double)((double)(long)(n))));
+  double __maia_logical_tmp919 = (double)(((double)(long)((double)(long)(n)) == (double)((double)(long)(n))));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp838 = (double)((((__maia_logical_tmp837 != 0)) ? n >= 0 : __maia_logical_tmp837));
+  double __maia_logical_tmp920 = (double)((((__maia_logical_tmp919 != 0)) ? n >= 0 : __maia_logical_tmp919));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp838 != 0)) ? n <= 0xffffffff : __maia_logical_tmp838));
+  return (int)((((__maia_logical_tmp920 != 0)) ? n <= 0xffffffff : __maia_logical_tmp920));
   }
 }
 
@@ -51707,21 +50673,21 @@ int maia_closure_impl_46__pvi(void* __maia_env, int fd) {
 }
 
 int maia_closure_impl_47__pvi(void* __maia_env, int t) {
-  double __maia_logical_tmp839 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("memory.init"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("memory.init"))) == 0));
+  double __maia_logical_tmp921 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("memory.init"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("memory.init"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp840 = (double)((((__maia_logical_tmp839 != 0)) ? __maia_logical_tmp839 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("data.drop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("data.drop"))) == 0)));
+  double __maia_logical_tmp922 = (double)((((__maia_logical_tmp921 != 0)) ? __maia_logical_tmp921 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("data.drop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("data.drop"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp841 = (double)((((__maia_logical_tmp840 != 0)) ? __maia_logical_tmp840 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_data"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("array.new_data"))) == 0)));
+  double __maia_logical_tmp923 = (double)((((__maia_logical_tmp922 != 0)) ? __maia_logical_tmp922 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_data"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("array.new_data"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp841 != 0)) ? __maia_logical_tmp841 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.init_data"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("array.init_data"))) == 0)));
+  return (int)((((__maia_logical_tmp923 != 0)) ? __maia_logical_tmp923 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.init_data"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("array.init_data"))) == 0)));
   }
   }
 }
@@ -51738,11 +50704,11 @@ int maia_closure_impl_48__pvii(void* __maia_env, int fd, int i) {
     return 0;
   }
   {
-  void* __maia_logical_tmp842 = (void*)(maia_runtime_value_get_property__pvpv((void*)(__cap_ctx), (void*)"rawFuncWats"));
+  void* __maia_logical_tmp924 = (void*)(maia_runtime_value_get_property__pvpv((void*)(__cap_ctx), (void*)"rawFuncWats"));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp842 != 0)) ? maia_runtime_value_get_index__pvi((void*)(__maia_member_value_tmp16), (int)(i)) : __maia_logical_tmp842)) {
+  if ((((__maia_logical_tmp924 != 0)) ? maia_runtime_value_get_index__pvi((void*)(__maia_member_value_tmp16), (int)(i)) : __maia_logical_tmp924)) {
     {
       long __maia_member_value_tmp17 = (long)(maia_runtime_value_get_property__pvpv((void*)(__cap_ctx), (void*)"rawFuncWats"));
       double __maia_console_value_tmp11 = (double)(maia_runtime_value_get_index__pvi((void*)(__maia_member_value_tmp17), (int)(i)));
@@ -51781,16 +50747,16 @@ int maia_closure_impl_50__pvi(void* __maia_env, int t) {
 }
 
 int maia_closure_impl_51__pvi(void* __maia_env, int c) {
-  void* __maia_logical_tmp843 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
+  void* __maia_logical_tmp925 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp844 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("string"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("string"))) == 0));
+  double __maia_logical_tmp926 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("string"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("string"))) == 0));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp844 != 0)) ? __maia_logical_tmp844 : (((__maia_logical_tmp843 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), (const char*)("\"")) : __maia_logical_tmp843)));
+  return (int)((((__maia_logical_tmp926 != 0)) ? __maia_logical_tmp926 : (((__maia_logical_tmp925 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), (const char*)("\"")) : __maia_logical_tmp925)));
   }
 }
 
@@ -51799,56 +50765,56 @@ int maia_closure_impl_52__pvi(void* __maia_env, int s) {
 }
 
 int maia_closure_impl_53__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp845 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp927 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp846 = (void*)((((__maia_logical_tmp845 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("("))) != 0) : __maia_logical_tmp845));
+  void* __maia_logical_tmp928 = (void*)((((__maia_logical_tmp927 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("("))) != 0) : __maia_logical_tmp927));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp847 = (void*)((((__maia_logical_tmp846 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)(")"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)(")"))) != 0) : __maia_logical_tmp846));
+  void* __maia_logical_tmp929 = (void*)((((__maia_logical_tmp928 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)(")"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)(")"))) != 0) : __maia_logical_tmp928));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp848 = (void*)((((__maia_logical_tmp847 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("module"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("module"))) != 0) : __maia_logical_tmp847));
+  void* __maia_logical_tmp930 = (void*)((((__maia_logical_tmp929 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("module"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("module"))) != 0) : __maia_logical_tmp929));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp848 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("^TOKEN_", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))))) : __maia_logical_tmp848));
+  return (int)((((__maia_logical_tmp930 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("^TOKEN_", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))))) : __maia_logical_tmp930));
   }
   }
   }
 }
 
 int maia_closure_impl_54__pvi(void* __maia_env, int c) {
-  void* __maia_logical_tmp849 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
+  void* __maia_logical_tmp931 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp850 = (void*)((((__maia_logical_tmp849 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("("))) != 0) : __maia_logical_tmp849));
+  void* __maia_logical_tmp932 = (void*)((((__maia_logical_tmp931 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("("))) != 0) : __maia_logical_tmp931));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp850 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)(")"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)(")"))) != 0) : __maia_logical_tmp850));
+  return (int)((((__maia_logical_tmp932 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)(")"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)(")"))) != 0) : __maia_logical_tmp932));
   }
 }
 
 int maia_closure_impl_55__pvi(void* __maia_env, int c) {
-  void* __maia_logical_tmp851 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
+  void* __maia_logical_tmp933 = (void*)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp852 = (void*)((((__maia_logical_tmp851 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("("))) != 0) : __maia_logical_tmp851));
+  void* __maia_logical_tmp934 = (void*)((((__maia_logical_tmp933 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("("))) != 0) : __maia_logical_tmp933));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp852 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)(")"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)(")"))) != 0) : __maia_logical_tmp852));
+  return (int)((((__maia_logical_tmp934 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)(")"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(c), (void*)"text")), maia_console_to_cstr_string__pv((const char*)(")"))) != 0) : __maia_logical_tmp934));
   }
 }
 
@@ -51869,84 +50835,84 @@ int maia_closure_impl_59__pvi(void* __maia_env, int t) {
 }
 
 int maia_closure_impl_60__pvi(void* __maia_env, int t) {
-  double __maia_logical_tmp853 = (double)(lookupHeapTypeCode__i(t) != -1);
+  double __maia_logical_tmp935 = (double)(lookupHeapTypeCode__i(t) != -1);
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp854 = (double)((((__maia_logical_tmp853 != 0)) ? __maia_logical_tmp853 : __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(t))));
+  double __maia_logical_tmp936 = (double)((((__maia_logical_tmp935 != 0)) ? __maia_logical_tmp935 : __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(t))));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp854 != 0)) ? __maia_logical_tmp854 : maia_str_startsWith__pvpv((const char*)(t), (const char*)("$"))));
+  return (int)((((__maia_logical_tmp936 != 0)) ? __maia_logical_tmp936 : maia_str_startsWith__pvpv((const char*)(t), (const char*)("$"))));
   }
 }
 
 int maia_closure_impl_61__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp855 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp937 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp855 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp855));
+  return (int)((((__maia_logical_tmp937 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp937));
 }
 
 int maia_closure_impl_62__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp856 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp938 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp857 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
+  double __maia_logical_tmp939 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp857 != 0)) ? __maia_logical_tmp857 : (((__maia_logical_tmp856 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp856)));
+  return (int)((((__maia_logical_tmp939 != 0)) ? __maia_logical_tmp939 : (((__maia_logical_tmp938 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp938)));
   }
 }
 
 int maia_closure_impl_63__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp858 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp940 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp858 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp858));
+  return (int)((((__maia_logical_tmp940 != 0)) ? maia_str_startsWith__pvpv((const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")), (const char*)("$")) : __maia_logical_tmp940));
 }
 
 int maia_closure_impl_64__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp859 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp941 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp860 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
+  double __maia_logical_tmp942 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("nat"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("nat"))) == 0));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp860 != 0)) ? __maia_logical_tmp860 : (((__maia_logical_tmp859 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp859)));
+  return (int)((((__maia_logical_tmp942 != 0)) ? __maia_logical_tmp942 : (((__maia_logical_tmp941 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^\\d+$", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp941)));
   }
 }
 
 int maia_closure_impl_65__pvi(void* __maia_env, int t) {
-  double __maia_logical_tmp861 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("dottedName"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("dottedName"))) == 0));
+  double __maia_logical_tmp943 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("dottedName"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("dottedName"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp862 = (double)((((__maia_logical_tmp861 != 0)) ? __maia_logical_tmp861 : lookupOpcode__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
+  double __maia_logical_tmp944 = (double)((((__maia_logical_tmp943 != 0)) ? __maia_logical_tmp943 : lookupOpcode__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp863 = (double)((((__maia_logical_tmp862 != 0)) ? __maia_logical_tmp862 : lookupOpcodeFB__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
+  double __maia_logical_tmp945 = (double)((((__maia_logical_tmp944 != 0)) ? __maia_logical_tmp944 : lookupOpcodeFB__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp864 = (double)((((__maia_logical_tmp863 != 0)) ? __maia_logical_tmp863 : lookupOpcodeFC__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
+  double __maia_logical_tmp946 = (double)((((__maia_logical_tmp945 != 0)) ? __maia_logical_tmp945 : lookupOpcodeFC__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp864 != 0)) ? __maia_logical_tmp864 : lookupOpcodeFD__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
+  return (int)((((__maia_logical_tmp946 != 0)) ? __maia_logical_tmp946 : lookupOpcodeFD__i(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text")) != -1));
   }
   }
   }
@@ -51957,11 +50923,11 @@ int maia_closure_impl_66__pvi(void* __maia_env, int t) {
 }
 
 int maia_closure_impl_67__pvi(void* __maia_env, int rt) {
-  void* __maia_logical_tmp865 = (void*)(rt);
+  void* __maia_logical_tmp947 = (void*)(rt);
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp865 != 0)) ? maia_array_some__pvpv((void*)(tAllTerminals__pv(rt)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 68, 1, 0, 0))) : __maia_logical_tmp865));
+  return (int)((((__maia_logical_tmp947 != 0)) ? maia_array_some__pvpv((void*)(tAllTerminals__pv(rt)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 68, 1, 0, 0))) : __maia_logical_tmp947));
 }
 
 int maia_closure_impl_68__pvi(void* __maia_env, int t) {
@@ -51977,11 +50943,11 @@ int maia_closure_impl_70__pvi(void* __maia_env, int lane) {
   if (__exc_active()) return 0;
   int __cap_shape = __maia_env_arr[0];
   int __cap_width = __maia_env_arr[1];
-  const char* __maia_str_chain_13 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(lane)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 71, 1, 0, 0)))), (const char*)(""));
+  const char* __maia_str_chain_15 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(lane)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 71, 1, 0, 0)))), (const char*)(""));
   if (__exc_active()) return 0;
-  const char* __maia_str_chain_14 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(lane)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 71, 1, 0, 0)))), (const char*)(""));
+  const char* __maia_str_chain_16 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(lane)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 71, 1, 0, 0)))), (const char*)(""));
   if (__exc_active()) return 0;
-  const char* text = __maia_str_chain_14;
+  const char* text = __maia_str_chain_16;
   if (((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(__cap_shape), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("f"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(__cap_shape), (int)(0))), maia_console_to_cstr_string__pv((const char*)("f"))) == 0))
   {
   return (int)(encodeWatFloat__pvd(text, __cap_width));
@@ -52000,12 +50966,12 @@ int maia_closure_impl_70__pvi(void* __maia_env, int lane) {
   double u32 = 0.0;
   u32 = u32H * 65536.0 + u32L;
   const char* __maia_console_value_tmp12 = (const char*)(maia_runtime_value_get_index__pvi((void*)(maia_js_trim__pv((void*)(text))), (int)(0)));
-  double __maia_logical_tmp866 = (double)(((unsigned long)(maia_console_to_cstr_string__pv(__maia_console_value_tmp12)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) >= 1024 && strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp12), maia_console_to_cstr_string__pv((const char*)("-"))) == 0));
+  double __maia_logical_tmp948 = (double)(((unsigned long)(maia_console_to_cstr_string__pv(__maia_console_value_tmp12)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) >= 1024 && strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp12), maia_console_to_cstr_string__pv((const char*)("-"))) == 0));
   const char* __maia_console_value_tmp13 = (const char*)(maia_runtime_value_get_index__pvi((void*)(maia_js_trim__pv((void*)(text))), (int)(0)));
-  double __maia_logical_tmp867 = (double)(maia_runtime_value_get_property__pvpv((void*)(pair), (void*)"hi") != 0);
-  double __maia_logical_tmp868 = (double)(((unsigned long)(maia_console_to_cstr_string__pv(__maia_console_value_tmp13)) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) < 1024 || strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp13), maia_console_to_cstr_string__pv((const char*)("-"))) != 0));
-  double __maia_logical_tmp869 = (double)((((__maia_logical_tmp866 != 0)) ? val32 < minVal : __maia_logical_tmp866));
-  if ((((__maia_logical_tmp869 != 0)) ? __maia_logical_tmp869 : (((__maia_logical_tmp868 != 0)) ? (((__maia_logical_tmp867 != 0)) ? __maia_logical_tmp867 : u32 >= maxVal) : __maia_logical_tmp868)))
+  double __maia_logical_tmp949 = (double)(maia_runtime_value_get_property__pvpv((void*)(pair), (void*)"hi") != 0);
+  double __maia_logical_tmp950 = (double)(((unsigned long)(maia_console_to_cstr_string__pv(__maia_console_value_tmp13)) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) < 1024 || strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp13), maia_console_to_cstr_string__pv((const char*)("-"))) != 0));
+  double __maia_logical_tmp951 = (double)((((__maia_logical_tmp948 != 0)) ? val32 < minVal : __maia_logical_tmp948));
+  if ((((__maia_logical_tmp951 != 0)) ? __maia_logical_tmp951 : (((__maia_logical_tmp950 != 0)) ? (((__maia_logical_tmp949 != 0)) ? __maia_logical_tmp949 : u32 >= maxVal) : __maia_logical_tmp950)))
   {
   {
   const char* __maia_tpl_112 = maia_console_to_cstr_ptr__pv((void*)(__cap_shape));
@@ -52079,19 +51045,19 @@ int maia_closure_impl_74__pvi(void* __maia_env, int t) {
 }
 
 int maia_closure_impl_75__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp870 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp952 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp870 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^-?\\d", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp870));
+  return (int)((((__maia_logical_tmp952 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^-?\\d", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp952));
 }
 
 int maia_closure_impl_76__pvi(void* __maia_env, int t) {
-  void* __maia_logical_tmp871 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
+  void* __maia_logical_tmp953 = (void*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)((((__maia_logical_tmp871 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^-?\\d", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp871));
+  return (int)((((__maia_logical_tmp953 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^-?\\d", "")), (const char*)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"text"))) : __maia_logical_tmp953));
 }
 
 int maia_closure_impl_77__pvi(void* __maia_env, int t) {
@@ -52110,10 +51076,10 @@ int maia_closure_impl_80__pvii(void* __maia_env, int s, int pos) {
   while (pos < maia_runtime_value_length__pv((void*)(s))) {
     {
       const void* ch = maia_runtime_value_get_index__pvi((void*)(s), (int)(pos));
-      double __maia_logical_tmp872 = (double)(((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(" "))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)(" "))) == 0));
-      double __maia_logical_tmp873 = (double)((((__maia_logical_tmp872 != 0)) ? __maia_logical_tmp872 : ((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\t"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("\t"))) == 0)));
-      double __maia_logical_tmp874 = (double)((((__maia_logical_tmp873 != 0)) ? __maia_logical_tmp873 : ((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("\n"))) == 0)));
-      if ((((__maia_logical_tmp874 != 0)) ? __maia_logical_tmp874 : ((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("\r"))) == 0))) {
+      double __maia_logical_tmp954 = (double)(((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(" "))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)(" "))) == 0));
+      double __maia_logical_tmp955 = (double)((((__maia_logical_tmp954 != 0)) ? __maia_logical_tmp954 : ((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\t"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("\t"))) == 0)));
+      double __maia_logical_tmp956 = (double)((((__maia_logical_tmp955 != 0)) ? __maia_logical_tmp955 : ((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("\n"))) == 0)));
+      if ((((__maia_logical_tmp956 != 0)) ? __maia_logical_tmp956 : ((unsigned long)((const char*)(long)(ch)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) >= 1024 && strcmp((const char*)(long)(ch), maia_console_to_cstr_string__pv((const char*)("\r"))) == 0))) {
         {
           pos++;
           continue;
@@ -52122,9 +51088,9 @@ int maia_closure_impl_80__pvii(void* __maia_env, int s, int pos) {
       if (maia_str_startsWith_at__pvpvi((const char*)(s), (const char*)("\073\\073"), (int)(pos))) {
         {
           while (1) {
-            double __maia_logical_tmp875 = (double)(pos < maia_runtime_value_length__pv((void*)(s)));
-            double __maia_logical_tmp876 = (double)((((__maia_logical_tmp875 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp875));
-            if (!((((__maia_logical_tmp876 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp876))) { break; }
+            double __maia_logical_tmp957 = (double)(pos < maia_runtime_value_length__pv((void*)(s)));
+            double __maia_logical_tmp958 = (double)((((__maia_logical_tmp957 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp957));
+            if (!((((__maia_logical_tmp958 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(pos))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp958))) { break; }
             pos++;
           }
           continue;
@@ -52135,8 +51101,8 @@ int maia_closure_impl_80__pvii(void* __maia_env, int s, int pos) {
           double d = 1;
           pos += 2;
           while (1) {
-            double __maia_logical_tmp877 = (double)(pos < maia_runtime_value_length__pv((void*)(s)));
-            if (!((((__maia_logical_tmp877 != 0)) ? d > 0 : __maia_logical_tmp877))) { break; }
+            double __maia_logical_tmp959 = (double)(pos < maia_runtime_value_length__pv((void*)(s)));
+            if (!((((__maia_logical_tmp959 != 0)) ? d > 0 : __maia_logical_tmp959))) { break; }
             {
               if (maia_str_startsWith_at__pvpvi((const char*)(s), (const char*)("(\073"), (int)(pos))) {
                 {
@@ -52202,9 +51168,9 @@ int maia_closure_impl_81__pvii(void* __maia_env, int s, int start) {
       if (maia_str_startsWith_at__pvpvi((const char*)(s), (const char*)("\073\\073"), (int)(i))) {
         {
           while (1) {
-            double __maia_logical_tmp878 = (double)(i < maia_runtime_value_length__pv((void*)(s)));
-            double __maia_logical_tmp879 = (double)((((__maia_logical_tmp878 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp878));
-            if (!((((__maia_logical_tmp879 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp879))) { break; }
+            double __maia_logical_tmp960 = (double)(i < maia_runtime_value_length__pv((void*)(s)));
+            double __maia_logical_tmp961 = (double)((((__maia_logical_tmp960 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp960));
+            if (!((((__maia_logical_tmp961 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp961))) { break; }
             i++;
           }
           continue;
@@ -52215,8 +51181,8 @@ int maia_closure_impl_81__pvii(void* __maia_env, int s, int start) {
           double cd = 1;
           i += 2;
           while (1) {
-            double __maia_logical_tmp880 = (double)(i < maia_runtime_value_length__pv((void*)(s)));
-            if (!((((__maia_logical_tmp880 != 0)) ? cd > 0 : __maia_logical_tmp880))) { break; }
+            double __maia_logical_tmp962 = (double)(i < maia_runtime_value_length__pv((void*)(s)));
+            if (!((((__maia_logical_tmp962 != 0)) ? cd > 0 : __maia_logical_tmp962))) { break; }
             {
               if (maia_str_startsWith_at__pvpvi((const char*)(s), (const char*)("(\073"), (int)(i))) {
                 {
@@ -52275,8 +51241,8 @@ int maia_closure_impl_82__pvi(void* __maia_env, int funcWat) {
     return 0;
   }
   while (1) {
-    double __maia_logical_tmp881 = (double)(p < maia_runtime_value_length__pv((void*)(funcWat)));
-    if (!((((__maia_logical_tmp881 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("[\\s()]", "")), (const char*)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))))) : __maia_logical_tmp881))) { break; }
+    double __maia_logical_tmp963 = (double)(p < maia_runtime_value_length__pv((void*)(funcWat)));
+    if (!((((__maia_logical_tmp963 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("[\\s()]", "")), (const char*)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))))) : __maia_logical_tmp963))) { break; }
     p++;
   }
   if (__exc_active()) {
@@ -52289,8 +51255,8 @@ int maia_closure_impl_82__pvi(void* __maia_env, int funcWat) {
   if (((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("$"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p))), maia_console_to_cstr_string__pv((const char*)("$"))) == 0)) {
     {
       while (1) {
-        double __maia_logical_tmp882 = (double)(p < maia_runtime_value_length__pv((void*)(funcWat)));
-        if (!((((__maia_logical_tmp882 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("[\\s()]", "")), (const char*)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))))) : __maia_logical_tmp882))) { break; }
+        double __maia_logical_tmp964 = (double)(p < maia_runtime_value_length__pv((void*)(funcWat)));
+        if (!((((__maia_logical_tmp964 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("[\\s()]", "")), (const char*)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))))) : __maia_logical_tmp964))) { break; }
         p++;
       }
       p = maia_closure_call_i32_2__pvii((void*)(__cap_skipWsAndComments), (int)(funcWat), (int)(p));
@@ -52302,24 +51268,24 @@ int maia_closure_impl_82__pvi(void* __maia_env, int funcWat) {
   {
   double headerEnd = p;
   while (1) {
-    double __maia_logical_tmp883 = (double)(p < maia_runtime_value_length__pv((void*)(funcWat)));
-    if (!((((__maia_logical_tmp883 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p))), maia_console_to_cstr_string__pv((const char*)("("))) == 0) : __maia_logical_tmp883))) { break; }
+    double __maia_logical_tmp965 = (double)(p < maia_runtime_value_length__pv((void*)(funcWat)));
+    if (!((((__maia_logical_tmp965 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("("))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(p))), maia_console_to_cstr_string__pv((const char*)("("))) == 0) : __maia_logical_tmp965))) { break; }
     {
       const double kwStart = maia_closure_call_i32_2__pvii((void*)(__cap_skipWsAndComments), (int)(funcWat), (int)(p + 1));
       double kwEnd = kwStart;
       while (1) {
-        double __maia_logical_tmp884 = (double)(kwEnd < maia_runtime_value_length__pv((void*)(funcWat)));
-        if (!((((__maia_logical_tmp884 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("[\\s()]", "")), (const char*)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(kwEnd)))))) : __maia_logical_tmp884))) { break; }
+        double __maia_logical_tmp966 = (double)(kwEnd < maia_runtime_value_length__pv((void*)(funcWat)));
+        if (!((((__maia_logical_tmp966 != 0)) ? !((int)(__maiaregex__test((void*)(__maiaregex__new("[\\s()]", "")), (const char*)(maia_runtime_value_get_index__pvi((void*)(funcWat), (int)(kwEnd)))))) : __maia_logical_tmp966))) { break; }
         kwEnd++;
       }
       const char* kw = maia_dyn_slice__pviii((void*)(funcWat), (int)(kwStart), (int)(kwEnd), 1);
       if ((strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("import"))) == 0)) {
         return (int)(0);
       }
-      double __maia_logical_tmp885 = (double)((strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("export"))) == 0));
-      double __maia_logical_tmp886 = (double)((((__maia_logical_tmp885 != 0)) ? __maia_logical_tmp885 : (strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("type"))) == 0)));
-      double __maia_logical_tmp887 = (double)((((__maia_logical_tmp886 != 0)) ? __maia_logical_tmp886 : (strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("param"))) == 0)));
-      if ((((__maia_logical_tmp887 != 0)) ? __maia_logical_tmp887 : (strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("result"))) == 0))) {
+      double __maia_logical_tmp967 = (double)((strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("export"))) == 0));
+      double __maia_logical_tmp968 = (double)((((__maia_logical_tmp967 != 0)) ? __maia_logical_tmp967 : (strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("type"))) == 0)));
+      double __maia_logical_tmp969 = (double)((((__maia_logical_tmp968 != 0)) ? __maia_logical_tmp968 : (strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("param"))) == 0)));
+      if ((((__maia_logical_tmp969 != 0)) ? __maia_logical_tmp969 : (strcmp(maia_console_to_cstr_string__pv((const char*)(kw)), maia_console_to_cstr_string__pv((const char*)("result"))) == 0))) {
         {
           const double exprEnd = maia_closure_call_i32_2__pvii((void*)(__cap_scanSExprEnd), (int)(funcWat), (int)(p));
           headerEnd = exprEnd;
@@ -52366,8 +51332,8 @@ int maia_closure_impl_83__pvi(void* __maia_env, int c) {
 
 int maia_closure_impl_84__pvi(void* __maia_env, int a) {
   while (1) {
-    double __maia_logical_tmp888 = (double)(maia_runtime_value_length__pv((void*)(a)) > 0);
-    if (!((((__maia_logical_tmp888 != 0)) ? maia_runtime_value_get_index__pvi((void*)(a), (int)(maia_runtime_value_length__pv((void*)(a)) - 1)) == 0 : __maia_logical_tmp888))) { break; }
+    double __maia_logical_tmp970 = (double)(maia_runtime_value_length__pv((void*)(a)) > 0);
+    if (!((((__maia_logical_tmp970 != 0)) ? maia_runtime_value_get_index__pvi((void*)(a), (int)(maia_runtime_value_length__pv((void*)(a)) - 1)) == 0 : __maia_logical_tmp970))) { break; }
     maia_array_pop__pv((void*)(a));
   }
   if (__exc_active()) {
@@ -52437,11 +51403,11 @@ int maia_closure_impl_86__pvii(void* __maia_env, int a, int b) {
 }
 
 int maia_closure_impl_87__pvii(void* __maia_env, int a, int bits) {
-  double __maia_logical_tmp889 = (double)(maia_runtime_value_length__pv((void*)(a)) == 0);
+  double __maia_logical_tmp971 = (double)(maia_runtime_value_length__pv((void*)(a)) == 0);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp889 != 0)) ? __maia_logical_tmp889 : bits <= 0)) {
+  if ((((__maia_logical_tmp971 != 0)) ? __maia_logical_tmp971 : bits <= 0)) {
     return (int)(maia_dyn_slice__pviii((void*)(a), (int)(0), (int)(-1), 0));
   }
   if (__exc_active()) {
@@ -52506,11 +51472,11 @@ int maia_closure_impl_88__pvi(void* __maia_env, int x) {
     return 0;
   }
   {
-  void* __maia_logical_tmp890 = (void*)(x);
+  void* __maia_logical_tmp972 = (void*)(x);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp890 != 0)) ? 1 : __maia_logical_tmp890)) {
+  if ((((__maia_logical_tmp972 != 0)) ? 1 : __maia_logical_tmp972)) {
     {
       for (var j = 0; j < maia_runtime_value_length__pv((void*)(x)); j++) {
         maia_array_push__pvl((void*)(out), (long)((int)(maia_runtime_value_get_index__pvi((void*)(x), (int)(j))) & (int)(0xff)));
@@ -52536,10 +51502,10 @@ int maia_closure_impl_89__pvi(void* __maia_env, int bytes) {
   {
   {
   const int byte = (int)(maia_runtime_value_get_index__pvi((void*)(bytes), (int)(i))) & (int)(0xff);
-  double __maia_logical_tmp891 = (double)(byte >= 0x20);
-  double __maia_logical_tmp892 = (double)((((__maia_logical_tmp891 != 0)) ? byte <= 0x7e : __maia_logical_tmp891));
-  double __maia_logical_tmp893 = (double)((((__maia_logical_tmp892 != 0)) ? byte != 0x22 : __maia_logical_tmp892));
-  if ((((__maia_logical_tmp893 != 0)) ? byte != 0x5c : __maia_logical_tmp893))
+  double __maia_logical_tmp973 = (double)(byte >= 0x20);
+  double __maia_logical_tmp974 = (double)((((__maia_logical_tmp973 != 0)) ? byte <= 0x7e : __maia_logical_tmp973));
+  double __maia_logical_tmp975 = (double)((((__maia_logical_tmp974 != 0)) ? byte != 0x22 : __maia_logical_tmp974));
+  if ((((__maia_logical_tmp975 != 0)) ? byte != 0x5c : __maia_logical_tmp975))
   {
   {
   text = maia_console_concat2__pvpv(maia_console_to_cstr_string__pv((const char*)(text)), maia_console_to_cstr_string__pv((const char*)(__String__fromCharCode(byte))));
@@ -52593,14 +51559,14 @@ int maia_closure_impl_90__pvi(void* __maia_env, int str) {
   }
   else
   {
-  double __maia_logical_tmp894 = (double)(code >= 0xd800);
-  double __maia_logical_tmp895 = (double)((((__maia_logical_tmp894 != 0)) ? code <= 0xdbff : __maia_logical_tmp894));
-  if ((((__maia_logical_tmp895 != 0)) ? i + 1 < maia_runtime_value_length__pv((void*)(str)) : __maia_logical_tmp895))
+  double __maia_logical_tmp976 = (double)(code >= 0xd800);
+  double __maia_logical_tmp977 = (double)((((__maia_logical_tmp976 != 0)) ? code <= 0xdbff : __maia_logical_tmp976));
+  if ((((__maia_logical_tmp977 != 0)) ? i + 1 < maia_runtime_value_length__pv((void*)(str)) : __maia_logical_tmp977))
   {
   {
   const int next = (int)(maia_str_charCodeAt__pvi((const char*)(str), (int)(i + 1))) | (int)(0);
-  double __maia_logical_tmp896 = (double)(next >= 0xdc00);
-  if ((((__maia_logical_tmp896 != 0)) ? next <= 0xdfff : __maia_logical_tmp896))
+  double __maia_logical_tmp978 = (double)(next >= 0xdc00);
+  if ((((__maia_logical_tmp978 != 0)) ? next <= 0xdfff : __maia_logical_tmp978))
   {
   {
   const int cp = 0x10000 + (int)(code - 0xd800) << (int)(10) + next - 0xdc00;
@@ -52666,8 +51632,8 @@ int maia_closure_impl_91__pvii(void* __maia_env, int str, int radix) {
   {
   const char* __maia_console_value_tmp17 = (const char*)(__maia_str_slice((const char*)(s), (int)(i), (int)(i + 2), 1));
   const char* __maia_console_value_tmp18 = (const char*)(__maia_str_slice((const char*)(s), (int)(i), (int)(i + 2), 1));
-  double __maia_logical_tmp897 = (double)((strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp17), maia_console_to_cstr_string__pv((const char*)("0x"))) == 0));
-  if ((((__maia_logical_tmp897 != 0)) ? __maia_logical_tmp897 : (strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp18), maia_console_to_cstr_string__pv((const char*)("0X"))) == 0)))
+  double __maia_logical_tmp979 = (double)((strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp17), maia_console_to_cstr_string__pv((const char*)("0x"))) == 0));
+  if ((((__maia_logical_tmp979 != 0)) ? __maia_logical_tmp979 : (strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp18), maia_console_to_cstr_string__pv((const char*)("0X"))) == 0)))
   {
   {
   base = (int)(16) | (int)(0);
@@ -52686,9 +51652,9 @@ int maia_closure_impl_91__pvii(void* __maia_env, int str, int radix) {
   {
   const char* __maia_console_value_tmp19 = (const char*)(__maia_str_slice((const char*)(s), (int)(i), (int)(i + 2), 1));
   const char* __maia_console_value_tmp20 = (const char*)(__maia_str_slice((const char*)(s), (int)(i), (int)(i + 2), 1));
-  double __maia_logical_tmp898 = (double)((strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp19), maia_console_to_cstr_string__pv((const char*)("0x"))) == 0));
-  double __maia_logical_tmp899 = (double)(base == 16);
-  if ((((__maia_logical_tmp899 != 0)) ? (((__maia_logical_tmp898 != 0)) ? __maia_logical_tmp898 : (strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp20), maia_console_to_cstr_string__pv((const char*)("0X"))) == 0)) : __maia_logical_tmp899))
+  double __maia_logical_tmp980 = (double)((strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp19), maia_console_to_cstr_string__pv((const char*)("0x"))) == 0));
+  double __maia_logical_tmp981 = (double)(base == 16);
+  if ((((__maia_logical_tmp981 != 0)) ? (((__maia_logical_tmp980 != 0)) ? __maia_logical_tmp980 : (strcmp(maia_console_to_cstr_string__pv(__maia_console_value_tmp20), maia_console_to_cstr_string__pv((const char*)("0X"))) == 0)) : __maia_logical_tmp981))
   {
   {
   i = (int)(i + 2) | (int)(0);
@@ -52704,29 +51670,29 @@ int maia_closure_impl_91__pvii(void* __maia_env, int str, int radix) {
   {
   int c = (int)(maia_str_charCodeAt__pvi((const char*)(s), (int)(i))) | (int)(0);
   int d = (int)(-1) | (int)(0);
-  double __maia_logical_tmp900 = (double)(c >= 48);
-  if ((((__maia_logical_tmp900 != 0)) ? c <= 57 : __maia_logical_tmp900))
+  double __maia_logical_tmp982 = (double)(c >= 48);
+  if ((((__maia_logical_tmp982 != 0)) ? c <= 57 : __maia_logical_tmp982))
   {
   d = (int)(c - 48) | (int)(0);
   }
   else
   {
-  double __maia_logical_tmp901 = (double)(c >= 65);
-  if ((((__maia_logical_tmp901 != 0)) ? c <= 90 : __maia_logical_tmp901))
+  double __maia_logical_tmp983 = (double)(c >= 65);
+  if ((((__maia_logical_tmp983 != 0)) ? c <= 90 : __maia_logical_tmp983))
   {
   d = (int)(c - 55) | (int)(0);
   }
   else
   {
-  double __maia_logical_tmp902 = (double)(c >= 97);
-  if ((((__maia_logical_tmp902 != 0)) ? c <= 122 : __maia_logical_tmp902))
+  double __maia_logical_tmp984 = (double)(c >= 97);
+  if ((((__maia_logical_tmp984 != 0)) ? c <= 122 : __maia_logical_tmp984))
   {
   d = (int)(c - 87) | (int)(0);
   }
   }
   }
-  double __maia_logical_tmp903 = (double)(d < 0);
-  if ((((__maia_logical_tmp903 != 0)) ? __maia_logical_tmp903 : d >= base))
+  double __maia_logical_tmp985 = (double)(d < 0);
+  if ((((__maia_logical_tmp985 != 0)) ? __maia_logical_tmp985 : d >= base))
   {
   break;
   }
@@ -52746,9 +51712,9 @@ int maia_closure_impl_91__pvii(void* __maia_env, int str, int radix) {
   if (__exc_active()) return 0;
   int out = (int)(0) | (int)(0);
   if (__exc_active()) return 0;
-  double __maia_logical_tmp904 = (double)(n >= 2147483648.0);
+  double __maia_logical_tmp986 = (double)(n >= 2147483648.0);
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp904 != 0)) ? n <= 4294967295.0 : __maia_logical_tmp904))
+  if ((((__maia_logical_tmp986 != 0)) ? n <= 4294967295.0 : __maia_logical_tmp986))
   {
   {
   out = (int)(n - 4294967296.0) | (int)(0);
@@ -52756,9 +51722,9 @@ int maia_closure_impl_91__pvii(void* __maia_env, int str, int radix) {
   }
   }
   if (__exc_active()) return 0;
-  double __maia_logical_tmp905 = (double)(n < -2147483648.0);
+  double __maia_logical_tmp987 = (double)(n < -2147483648.0);
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp905 != 0)) ? n >= -4294967296.0 : __maia_logical_tmp905))
+  if ((((__maia_logical_tmp987 != 0)) ? n >= -4294967296.0 : __maia_logical_tmp987))
   {
   {
   out = (int)(n + 4294967296.0) | (int)(0);
@@ -52776,11 +51742,11 @@ int maia_closure_impl_92__pvi(void* __maia_env, int bytes) {
 }
 
 int maia_closure_impl_93__pvi(void* __maia_env, int raw) {
-  double __maia_logical_tmp906 = (double)(maia_runtime_value_length__pv((void*)(raw)) < 2);
+  double __maia_logical_tmp988 = (double)(maia_runtime_value_length__pv((void*)(raw)) < 2);
   if (__exc_active()) return 0;
-  double __maia_logical_tmp907 = (double)((((__maia_logical_tmp906 != 0)) ? __maia_logical_tmp906 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(0)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(0))), maia_console_to_cstr_string__pv((const char*)("\""))) != 0)));
+  double __maia_logical_tmp989 = (double)((((__maia_logical_tmp988 != 0)) ? __maia_logical_tmp988 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(0)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(0))), maia_console_to_cstr_string__pv((const char*)("\""))) != 0)));
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp907 != 0)) ? __maia_logical_tmp907 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(maia_runtime_value_length__pv((void*)(raw)) - 1)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(maia_runtime_value_length__pv((void*)(raw)) - 1))), maia_console_to_cstr_string__pv((const char*)("\""))) != 0)))
+  if ((((__maia_logical_tmp989 != 0)) ? __maia_logical_tmp989 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(maia_runtime_value_length__pv((void*)(raw)) - 1)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(raw), (int)(maia_runtime_value_length__pv((void*)(raw)) - 1))), maia_console_to_cstr_string__pv((const char*)("\""))) != 0)))
   {
   {
   __exc_throw(1, (void*)(__new__Error("Invalid WAT string delimiters")));
@@ -52833,8 +51799,8 @@ int maia_closure_impl_93__pvi(void* __maia_env, int raw) {
   if (((unsigned long)((const char*)(long)(escape)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("u"))) >= 1024 && strcmp((const char*)(long)(escape), maia_console_to_cstr_string__pv((const char*)("u"))) == 0))
   {
   {
-  void* __maia_match_chain_15 = __maiaregex__match((const char*)(__maia_str_slice((const char*)(text), (int)(i), (int)(-1), 0)), (void*)(__maiaregex__new("^\\\\u\\\173([0-9a-fA-F](?:_?[0-9a-fA-F])*)\\\175", "")));
-  const char* match = __maia_match_chain_15;
+  void* __maia_match_chain_17 = __maiaregex__match((const char*)(__maia_str_slice((const char*)(text), (int)(i), (int)(-1), 0)), (void*)(__maiaregex__new("^\\\\u\\\173([0-9a-fA-F](?:_?[0-9a-fA-F])*)\\\175", "")));
+  const char* match = __maia_match_chain_17;
   if (!((int)(match)))
   {
   const char* __maia_tpl_116 = maia_console_to_cstr_number__d((double)(i));
@@ -52845,9 +51811,9 @@ int maia_closure_impl_93__pvi(void* __maia_env, int raw) {
   }
   }
   const double value = watParseInt__pvd(__maiaregex__replace((const char*)(maia_runtime_value_get_index__pvi((void*)(match), (int)(1))), (void*)(__maiaregex__new("_", "g")), (const char*)("")), 16);
-  double __maia_logical_tmp908 = (double)(value >= 0xd800);
-  double __maia_logical_tmp909 = (double)(value > 0x10ffff);
-  if ((((__maia_logical_tmp909 != 0)) ? __maia_logical_tmp909 : (((__maia_logical_tmp908 != 0)) ? value <= 0xdfff : __maia_logical_tmp908)))
+  double __maia_logical_tmp990 = (double)(value >= 0xd800);
+  double __maia_logical_tmp991 = (double)(value > 0x10ffff);
+  if ((((__maia_logical_tmp991 != 0)) ? __maia_logical_tmp991 : (((__maia_logical_tmp990 != 0)) ? value <= 0xdfff : __maia_logical_tmp990)))
   {
   {
   const char* __maia_tpl_118 = maia_console_to_cstr_number__d((double)(i));
@@ -52913,14 +51879,14 @@ int maia_closure_impl_93__pvi(void* __maia_env, int raw) {
   {
   {
   int value = (int)(maia_str_charCodeAt__pvi((const char*)(text), (int)(i))) | (int)(0);
-  double __maia_logical_tmp910 = (double)(value >= 0xd800);
-  double __maia_logical_tmp911 = (double)((((__maia_logical_tmp910 != 0)) ? value <= 0xdbff : __maia_logical_tmp910));
-  if ((((__maia_logical_tmp911 != 0)) ? i + 1 < maia_runtime_value_length__pv((void*)(text)) : __maia_logical_tmp911))
+  double __maia_logical_tmp992 = (double)(value >= 0xd800);
+  double __maia_logical_tmp993 = (double)((((__maia_logical_tmp992 != 0)) ? value <= 0xdbff : __maia_logical_tmp992));
+  if ((((__maia_logical_tmp993 != 0)) ? i + 1 < maia_runtime_value_length__pv((void*)(text)) : __maia_logical_tmp993))
   {
   {
   const int next = (int)(maia_str_charCodeAt__pvi((const char*)(text), (int)(i + 1))) | (int)(0);
-  double __maia_logical_tmp912 = (double)(next >= 0xdc00);
-  if ((((__maia_logical_tmp912 != 0)) ? next <= 0xdfff : __maia_logical_tmp912))
+  double __maia_logical_tmp994 = (double)(next >= 0xdc00);
+  if ((((__maia_logical_tmp994 != 0)) ? next <= 0xdfff : __maia_logical_tmp994))
   {
   {
   value = 0x10000 + (int)(value - 0xd800) << (int)(10) + next - 0xdc00;
@@ -52928,11 +51894,11 @@ int maia_closure_impl_93__pvi(void* __maia_env, int raw) {
   }
   }
   }
-  double __maia_logical_tmp913 = (double)(value >= 0xd800);
-  double __maia_logical_tmp914 = (double)(value < 0x20);
-  double __maia_logical_tmp915 = (double)((((__maia_logical_tmp914 != 0)) ? __maia_logical_tmp914 : value == 0x7f));
-  double __maia_logical_tmp916 = (double)((((__maia_logical_tmp915 != 0)) ? __maia_logical_tmp915 : (((__maia_logical_tmp913 != 0)) ? value <= 0xdfff : __maia_logical_tmp913)));
-  if ((((__maia_logical_tmp916 != 0)) ? __maia_logical_tmp916 : value == 0x22))
+  double __maia_logical_tmp995 = (double)(value >= 0xd800);
+  double __maia_logical_tmp996 = (double)(value < 0x20);
+  double __maia_logical_tmp997 = (double)((((__maia_logical_tmp996 != 0)) ? __maia_logical_tmp996 : value == 0x7f));
+  double __maia_logical_tmp998 = (double)((((__maia_logical_tmp997 != 0)) ? __maia_logical_tmp997 : (((__maia_logical_tmp995 != 0)) ? value <= 0xdfff : __maia_logical_tmp995)));
+  if ((((__maia_logical_tmp998 != 0)) ? __maia_logical_tmp998 : value == 0x22))
   {
   {
   const char* __maia_tpl_122 = maia_console_to_cstr_number__d((double)(i));
@@ -53011,12 +51977,12 @@ int maia_closure_impl_94__pvi(void* __maia_env, int pair) {
       lo = nextLo;
       hi = nextHi;
       int signBitSet = (((int)(b) & (int)(0x40)) ? (1) : (0));
-double __maia_logical_tmp917 = (double)(lo == 0);
-      double __maia_logical_tmp918 = (double)((((__maia_logical_tmp917 != 0)) ? hi == 0 : __maia_logical_tmp917));
-double __maia_logical_tmp919 = (double)(lo == -1);
-      double __maia_logical_tmp920 = (double)((((__maia_logical_tmp919 != 0)) ? hi == -1 : __maia_logical_tmp919));
-      double __maia_logical_tmp921 = (double)((((__maia_logical_tmp918 != 0)) ? signBitSet == 0 : __maia_logical_tmp918));
-      if ((((__maia_logical_tmp921 != 0)) ? __maia_logical_tmp921 : (((__maia_logical_tmp920 != 0)) ? signBitSet != 0 : __maia_logical_tmp920))) {
+double __maia_logical_tmp999 = (double)(lo == 0);
+      double __maia_logical_tmp1000 = (double)((((__maia_logical_tmp999 != 0)) ? hi == 0 : __maia_logical_tmp999));
+double __maia_logical_tmp1001 = (double)(lo == -1);
+      double __maia_logical_tmp1002 = (double)((((__maia_logical_tmp1001 != 0)) ? hi == -1 : __maia_logical_tmp1001));
+      double __maia_logical_tmp1003 = (double)((((__maia_logical_tmp1000 != 0)) ? signBitSet == 0 : __maia_logical_tmp1000));
+      if ((((__maia_logical_tmp1003 != 0)) ? __maia_logical_tmp1003 : (((__maia_logical_tmp1002 != 0)) ? signBitSet != 0 : __maia_logical_tmp1002))) {
         {
           more = 0;
         }
@@ -53186,16 +52152,16 @@ int maia_closure_impl_100__pvii(void* __maia_env, int heap, int ctx) {
     return 0;
   }
   {
-  double __maia_logical_tmp922 = (double)(!((int)(((double)(long)((double)(long)(index)) == (double)((double)(long)(index))))));
+  double __maia_logical_tmp1004 = (double)(!((int)(((double)(long)((double)(long)(index)) == (double)((double)(long)(index))))));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp923 = (double)((((__maia_logical_tmp922 != 0)) ? __maia_logical_tmp922 : index < 0));
+  double __maia_logical_tmp1005 = (double)((((__maia_logical_tmp1004 != 0)) ? __maia_logical_tmp1004 : index < 0));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp923 != 0)) ? __maia_logical_tmp923 : index > 0xffffffff)) {
+  if ((((__maia_logical_tmp1005 != 0)) ? __maia_logical_tmp1005 : index > 0xffffffff)) {
     const char* __maia_tpl_124 = maia_console_to_cstr_ptr__pv((void*)(heap));
     const char* __maia_tpl_125 = maia_console_concat2__pvpv("Unknown heap type ", __maia_tpl_124);
     { __exc_throw(1, (void*)(__new__Error(__maia_tpl_125))); return 0; }
@@ -53318,8 +52284,8 @@ int maia_closure_impl_102__pvi(void* __maia_env, int index) {
       const int byte = (int)(remaining) & (int)(0x7f);
       remaining = watFloor__d(remaining / 128);
       const int signBitSet = (((int)(byte) & (int)(0x40)) ? (1) : (0));
-double __maia_logical_tmp924 = (double)(1);
-      const double more = (((__maia_logical_tmp924 != 0)) ? __maia_logical_tmp924 : signBitSet != 0);
+double __maia_logical_tmp1006 = (double)(1);
+      const double more = (((__maia_logical_tmp1006 != 0)) ? __maia_logical_tmp1006 : signBitSet != 0);
       maia_array_push__pvl((void*)(bytes), (long)((int)(byte) | (int)(((more) ? (0x80) : (0)))));
       if (!((int)(more))) {
         break;
@@ -53338,8 +52304,8 @@ int maia_closure_impl_103__pvi(void* __maia_env, int vtNode) {
   if (__exc_active()) return 0;
   if (maia_array_some__pvpv((void*)(terms), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 14, 1, 0, 0))))
   {
-  const char* __maia_str_chain_16 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(terms), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 15, 1, 0, 0)))), (const char*)(" "));
-  return (int)(__maia_str_chain_16);
+  const char* __maia_str_chain_18 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(terms), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 15, 1, 0, 0)))), (const char*)(" "));
+  return (int)(__maia_str_chain_18);
   }
   if (__exc_active()) return 0;
   void* __maia_it_56 = maia_iter_get_iterator__pv((void*)(terms));
@@ -53360,9 +52326,9 @@ int maia_closure_impl_103__pvi(void* __maia_env, int vtNode) {
   }
   }
   if (__exc_active()) return 0;
-  const char* __maia_str_chain_17 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(terms), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 16, 1, 0, 0)))), (const char*)(" "));
+  const char* __maia_str_chain_19 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(terms), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 16, 1, 0, 0)))), (const char*)(" "));
   if (__exc_active()) return 0;
-  const char* __maia_tpl_126 = maia_console_concat2__pvpv("Unknown value type ", __maia_str_chain_17);
+  const char* __maia_tpl_126 = maia_console_concat2__pvpv("Unknown value type ", __maia_str_chain_19);
   if (__exc_active()) return 0;
   {
   __exc_throw(1, (void*)(__new__Error(__maia_tpl_126)));
@@ -53554,16 +52520,16 @@ int maia_closure_impl_109__pvii(void* __maia_env, int node, int idMap) {
     return 0;
   }
   {
-  void* __maia_logical_tmp925 = (void*)(idTerm);
+  void* __maia_logical_tmp1007 = (void*)(idTerm);
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp926 = (void*)((((__maia_logical_tmp925 != 0)) ? idMap : __maia_logical_tmp925));
+  void* __maia_logical_tmp1008 = (void*)((((__maia_logical_tmp1007 != 0)) ? idMap : __maia_logical_tmp1007));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp926 != 0)) ? maia_collection_has__pvl((void*)(idMap), (long)(maia_runtime_value_get_property__pvpv((void*)(idTerm), (void*)"text"))) : __maia_logical_tmp926)) {
+  if ((((__maia_logical_tmp1008 != 0)) ? maia_collection_has__pvl((void*)(idMap), (long)(maia_runtime_value_get_property__pvpv((void*)(idTerm), (void*)"text"))) : __maia_logical_tmp1008)) {
     return (int)(maia_map_get__pvl((void*)(idMap), (long)(maia_runtime_value_get_property__pvpv((void*)(idTerm), (void*)"text"))));
   }
   if (__exc_active()) {
@@ -53676,9 +52642,9 @@ int maia_closure_impl_111__pvi(void* __maia_env, int compTypeNode) {
   }
   if (at) {
     {
-      void* __maia_logical_tmp927 = (void*)(tChild__pvpviii(at, "fieldDecl", 0, 0, 0));
-      void* __maia_logical_tmp928 = (void*)(tChild__pvpviii(at, "fieldDecl", 0, 0, 0));
-      const void* fd = (((__maia_logical_tmp928 != 0)) ? __maia_logical_tmp928 : tChild__pvpviii(at, "fieldType", 0, 0, 0));
+      void* __maia_logical_tmp1009 = (void*)(tChild__pvpviii(at, "fieldDecl", 0, 0, 0));
+      void* __maia_logical_tmp1010 = (void*)(tChild__pvpviii(at, "fieldDecl", 0, 0, 0));
+      const void* fd = (((__maia_logical_tmp1010 != 0)) ? __maia_logical_tmp1010 : tChild__pvpviii(at, "fieldType", 0, 0, 0));
       const void* field = parseFieldType__i(fd);
       return (int)(maia_obj_literal2__pvlpvl((char*)"kind", (long)("array"), (char*)"field", (long)(field)));
     }
@@ -53692,9 +52658,9 @@ int maia_closure_impl_111__pvi(void* __maia_env, int compTypeNode) {
 }
 
 int maia_closure_impl_112__pvii(void* __maia_env, int ctx, int sig) {
-  void* __maia_logical_tmp929 = (void*)(!((int)(sig)));
+  void* __maia_logical_tmp1011 = (void*)(!((int)(sig)));
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp929 != 0)) ? __maia_logical_tmp929 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"kind"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("func"))) != 0)))
+  if ((((__maia_logical_tmp1011 != 0)) ? __maia_logical_tmp1011 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"kind"))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("func"))) != 0)))
   {
   sig = maia_obj_literal3__pvlpvlpvl((char*)"kind", (long)("func"), (char*)"params", (long)(maia_arr_literal0()), (char*)"results", (long)(maia_arr_literal0()));
   }
@@ -53709,12 +52675,12 @@ int maia_closure_impl_112__pvii(void* __maia_env, int ctx, int sig) {
   long __maia_member_value_tmp18 = (long)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"types"));
   long __maia_member_value_tmp19 = (long)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"types"));
   const void* t = maia_runtime_value_get_index__pvi((void*)(__maia_member_value_tmp19), (int)(i));
-  void* __maia_logical_tmp930 = (void*)(t);
-  if ((((__maia_logical_tmp930 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("func"))) == 0) : __maia_logical_tmp930))
+  void* __maia_logical_tmp1012 = (void*)(t);
+  if ((((__maia_logical_tmp1012 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("func"))) == 0) : __maia_logical_tmp1012))
   {
   {
-  int __maia_logical_tmp931 = sigArraysEqual__ipv(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"params"), maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"params"));
-  if ((((__maia_logical_tmp931 != 0)) ? sigArraysEqual__ipv(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"results"), maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"results")) : __maia_logical_tmp931))
+  int __maia_logical_tmp1013 = sigArraysEqual__ipv(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"params"), maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"params"));
+  if ((((__maia_logical_tmp1013 != 0)) ? sigArraysEqual__ipv(maia_runtime_value_get_property__pvpv((void*)(t), (void*)"results"), maia_runtime_value_get_property__pvpv((void*)(sig), (void*)"results")) : __maia_logical_tmp1013))
   {
   {
   return (int)(i);
@@ -53745,13 +52711,13 @@ int maia_closure_impl_114__pviiiii(void* __maia_env, int node, int t0, int t1, i
   for (var i = 0; i < maia_runtime_value_length__pv((void*)(list)); i++) {
     {
       void* ty = maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(list), (int)(i))), (void*)"type");
-      double __maia_logical_tmp932 = (double)(((t1) != 0));
-      double __maia_logical_tmp933 = (double)(((t2) != 0));
-      double __maia_logical_tmp934 = (double)(((t3) != 0));
-      double __maia_logical_tmp935 = (double)(((unsigned long)((const char*)(long)(ty)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(t0))) >= 1024 && strcmp((const char*)(long)(ty), maia_console_to_cstr_string__pv((const char*)(t0))) == 0));
-      double __maia_logical_tmp936 = (double)((((__maia_logical_tmp935 != 0)) ? __maia_logical_tmp935 : (((__maia_logical_tmp932 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t1)) : __maia_logical_tmp932)));
-      double __maia_logical_tmp937 = (double)((((__maia_logical_tmp936 != 0)) ? __maia_logical_tmp936 : (((__maia_logical_tmp933 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t2)) : __maia_logical_tmp933)));
-      if ((((__maia_logical_tmp937 != 0)) ? __maia_logical_tmp937 : (((__maia_logical_tmp934 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t3)) : __maia_logical_tmp934))) {
+      double __maia_logical_tmp1014 = (double)(((t1) != 0));
+      double __maia_logical_tmp1015 = (double)(((t2) != 0));
+      double __maia_logical_tmp1016 = (double)(((t3) != 0));
+      double __maia_logical_tmp1017 = (double)(((unsigned long)((const char*)(long)(ty)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(t0))) >= 1024 && strcmp((const char*)(long)(ty), maia_console_to_cstr_string__pv((const char*)(t0))) == 0));
+      double __maia_logical_tmp1018 = (double)((((__maia_logical_tmp1017 != 0)) ? __maia_logical_tmp1017 : (((__maia_logical_tmp1014 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t1)) : __maia_logical_tmp1014)));
+      double __maia_logical_tmp1019 = (double)((((__maia_logical_tmp1018 != 0)) ? __maia_logical_tmp1018 : (((__maia_logical_tmp1015 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t2)) : __maia_logical_tmp1015)));
+      if ((((__maia_logical_tmp1019 != 0)) ? __maia_logical_tmp1019 : (((__maia_logical_tmp1016 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t3)) : __maia_logical_tmp1016))) {
         {
           return (int)(maia_runtime_value_get_index__pvi((void*)(list), (int)(i)));
         }
@@ -53887,17 +52853,17 @@ int maia_closure_impl_120__pvi(void* __maia_env, int node) {
 }
 
 int maia_closure_impl_121__pvii(void* __maia_env, int node, int ctx) {
-  void* __maia_logical_tmp938 = (void*)(tChild__pvpviii(node, "globalType", 0, 0, 0));
+  void* __maia_logical_tmp1020 = (void*)(tChild__pvpviii(node, "globalType", 0, 0, 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp939 = (void*)(tChild__pvpviii(node, "globalType", 0, 0, 0));
+  void* __maia_logical_tmp1021 = (void*)(tChild__pvpviii(node, "globalType", 0, 0, 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  const void* gtNode = (((__maia_logical_tmp939 != 0)) ? __maia_logical_tmp939 : node);
+  const void* gtNode = (((__maia_logical_tmp1021 != 0)) ? __maia_logical_tmp1021 : node);
   if (__exc_active()) {
     return 0;
   }
@@ -54014,13 +52980,13 @@ int maia_closure_impl_124__pviiiii(void* __maia_env, int node, int t0, int t1, i
   for (var i = 0; i < maia_runtime_value_length__pv((void*)(list)); i++) {
     {
       void* ty = maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(list), (int)(i))), (void*)"type");
-      double __maia_logical_tmp940 = (double)(((t1) != 0));
-      double __maia_logical_tmp941 = (double)(((t2) != 0));
-      double __maia_logical_tmp942 = (double)(((t3) != 0));
-      double __maia_logical_tmp943 = (double)(((unsigned long)((const char*)(long)(ty)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(t0))) >= 1024 && strcmp((const char*)(long)(ty), maia_console_to_cstr_string__pv((const char*)(t0))) == 0));
-      double __maia_logical_tmp944 = (double)((((__maia_logical_tmp943 != 0)) ? __maia_logical_tmp943 : (((__maia_logical_tmp940 != 0)) ? ((unsigned long)((const char*)(long)(ty)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(t1))) >= 1024 && strcmp((const char*)(long)(ty), maia_console_to_cstr_string__pv((const char*)(t1))) == 0) : __maia_logical_tmp940)));
-      double __maia_logical_tmp945 = (double)((((__maia_logical_tmp944 != 0)) ? __maia_logical_tmp944 : (((__maia_logical_tmp941 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t2)) : __maia_logical_tmp941)));
-      if ((((__maia_logical_tmp945 != 0)) ? __maia_logical_tmp945 : (((__maia_logical_tmp942 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t3)) : __maia_logical_tmp942))) {
+      double __maia_logical_tmp1022 = (double)(((t1) != 0));
+      double __maia_logical_tmp1023 = (double)(((t2) != 0));
+      double __maia_logical_tmp1024 = (double)(((t3) != 0));
+      double __maia_logical_tmp1025 = (double)(((unsigned long)((const char*)(long)(ty)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(t0))) >= 1024 && strcmp((const char*)(long)(ty), maia_console_to_cstr_string__pv((const char*)(t0))) == 0));
+      double __maia_logical_tmp1026 = (double)((((__maia_logical_tmp1025 != 0)) ? __maia_logical_tmp1025 : (((__maia_logical_tmp1022 != 0)) ? ((unsigned long)((const char*)(long)(ty)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)(t1))) >= 1024 && strcmp((const char*)(long)(ty), maia_console_to_cstr_string__pv((const char*)(t1))) == 0) : __maia_logical_tmp1022)));
+      double __maia_logical_tmp1027 = (double)((((__maia_logical_tmp1026 != 0)) ? __maia_logical_tmp1026 : (((__maia_logical_tmp1023 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t2)) : __maia_logical_tmp1023)));
+      if ((((__maia_logical_tmp1027 != 0)) ? __maia_logical_tmp1027 : (((__maia_logical_tmp1024 != 0)) ? maia_js_strict_eq__ll((long)(ty), (long)(t3)) : __maia_logical_tmp1024))) {
         {
           maia_array_push__pvl((void*)(out), (long)(maia_runtime_value_get_index__pvi((void*)(list), (int)(i))));
         }
@@ -54055,8 +53021,8 @@ int maia_closure_impl_125__pviii(void* __maia_env, int funcNode, int ctx, int de
     {
       double j = i;
       while (1) {
-        double __maia_logical_tmp946 = (double)(j < maia_runtime_value_length__pv((void*)(lts)));
-        if (!((((__maia_logical_tmp946 != 0)) ? maia_js_strict_eq__ll((long)(maia_runtime_value_get_index__pvi((void*)(lts), (int)(j))), (long)(maia_runtime_value_get_index__pvi((void*)(lts), (int)(i)))) : __maia_logical_tmp946))) { break; }
+        double __maia_logical_tmp1028 = (double)(j < maia_runtime_value_length__pv((void*)(lts)));
+        if (!((((__maia_logical_tmp1028 != 0)) ? maia_js_strict_eq__ll((long)(maia_runtime_value_get_index__pvi((void*)(lts), (int)(j))), (long)(maia_runtime_value_get_index__pvi((void*)(lts), (int)(i)))) : __maia_logical_tmp1028))) { break; }
         j++;
       }
       maia_array_push__pvl((void*)(groups), (long)(maia_obj_literal2__pvlpvl((char*)"count", (long)(j - i), (char*)"type", (long)(maia_runtime_value_get_index__pvi((void*)(lts), (int)(i))))));
@@ -54168,57 +53134,57 @@ int maia_closure_impl_127__pviii(void* __maia_env, int node, int ctx, int localC
     return 0;
   }
   {
-  double __maia_logical_tmp947 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
+  double __maia_logical_tmp1029 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp948 = (double)((((__maia_logical_tmp947 != 0)) ? __maia_logical_tmp947 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
+  double __maia_logical_tmp1030 = (double)((((__maia_logical_tmp1029 != 0)) ? __maia_logical_tmp1029 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp949 = (double)((((__maia_logical_tmp948 != 0)) ? __maia_logical_tmp948 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
+  double __maia_logical_tmp1031 = (double)((((__maia_logical_tmp1030 != 0)) ? __maia_logical_tmp1030 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp950 = (double)((((__maia_logical_tmp949 != 0)) ? __maia_logical_tmp949 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
+  double __maia_logical_tmp1032 = (double)((((__maia_logical_tmp1031 != 0)) ? __maia_logical_tmp1031 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp951 = (void*)(head);
+  void* __maia_logical_tmp1033 = (void*)(head);
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp952 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
+  double __maia_logical_tmp1034 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp953 = (double)((((__maia_logical_tmp952 != 0)) ? __maia_logical_tmp952 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
+  double __maia_logical_tmp1035 = (double)((((__maia_logical_tmp1034 != 0)) ? __maia_logical_tmp1034 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp954 = (double)((((__maia_logical_tmp953 != 0)) ? __maia_logical_tmp953 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
+  double __maia_logical_tmp1036 = (double)((((__maia_logical_tmp1035 != 0)) ? __maia_logical_tmp1035 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp955 = (double)((((__maia_logical_tmp954 != 0)) ? __maia_logical_tmp954 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
+  double __maia_logical_tmp1037 = (double)((((__maia_logical_tmp1036 != 0)) ? __maia_logical_tmp1036 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp956 = (void*)(head);
+  void* __maia_logical_tmp1038 = (void*)(head);
   if (__exc_active()) {
     return 0;
   }
   {
-  const int ctl = (((((__maia_logical_tmp956 != 0)) ? (((__maia_logical_tmp955 != 0)) ? __maia_logical_tmp955 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try_table"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try_table"))) == 0)) : __maia_logical_tmp956)) ? (maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")) : (0));
+  const int ctl = (((((__maia_logical_tmp1038 != 0)) ? (((__maia_logical_tmp1037 != 0)) ? __maia_logical_tmp1037 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try_table"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try_table"))) == 0)) : __maia_logical_tmp1038)) ? (maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")) : (0));
   if (__exc_active()) {
     return 0;
   }
@@ -54283,16 +53249,16 @@ int maia_closure_impl_127__pviii(void* __maia_env, int node, int ctx, int localC
     return 0;
   }
   {
-  void* __maia_logical_tmp957 = (void*)(!((int)(op)));
+  void* __maia_logical_tmp1039 = (void*)(!((int)(op)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp958 = (void*)((((__maia_logical_tmp957 != 0)) ? !((int)(nb)) : __maia_logical_tmp957));
+  void* __maia_logical_tmp1040 = (void*)((((__maia_logical_tmp1039 != 0)) ? !((int)(nb)) : __maia_logical_tmp1039));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp958 != 0)) ? maia_runtime_value_length__pv((void*)(parts)) == 0 : __maia_logical_tmp958)) {
+  if ((((__maia_logical_tmp1040 != 0)) ? maia_runtime_value_length__pv((void*)(parts)) == 0 : __maia_logical_tmp1040)) {
     return (int)(bufAlloc__d(0));
   }
   if (__exc_active()) {
@@ -54329,57 +53295,57 @@ int maia_closure_impl_128__pviii(void* __maia_env, int node, int ctx, int localC
     return 0;
   }
   {
-  double __maia_logical_tmp959 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
+  double __maia_logical_tmp1041 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp960 = (double)((((__maia_logical_tmp959 != 0)) ? __maia_logical_tmp959 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
+  double __maia_logical_tmp1042 = (double)((((__maia_logical_tmp1041 != 0)) ? __maia_logical_tmp1041 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp961 = (double)((((__maia_logical_tmp960 != 0)) ? __maia_logical_tmp960 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
+  double __maia_logical_tmp1043 = (double)((((__maia_logical_tmp1042 != 0)) ? __maia_logical_tmp1042 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp962 = (double)((((__maia_logical_tmp961 != 0)) ? __maia_logical_tmp961 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
+  double __maia_logical_tmp1044 = (double)((((__maia_logical_tmp1043 != 0)) ? __maia_logical_tmp1043 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp963 = (void*)(head);
+  void* __maia_logical_tmp1045 = (void*)(head);
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp964 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
+  double __maia_logical_tmp1046 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("block"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("block"))) == 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp965 = (double)((((__maia_logical_tmp964 != 0)) ? __maia_logical_tmp964 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
+  double __maia_logical_tmp1047 = (double)((((__maia_logical_tmp1046 != 0)) ? __maia_logical_tmp1046 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("loop"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("loop"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp966 = (double)((((__maia_logical_tmp965 != 0)) ? __maia_logical_tmp965 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
+  double __maia_logical_tmp1048 = (double)((((__maia_logical_tmp1047 != 0)) ? __maia_logical_tmp1047 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("if"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("if"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp967 = (double)((((__maia_logical_tmp966 != 0)) ? __maia_logical_tmp966 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
+  double __maia_logical_tmp1049 = (double)((((__maia_logical_tmp1048 != 0)) ? __maia_logical_tmp1048 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try"))) == 0)));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp968 = (void*)(head);
+  void* __maia_logical_tmp1050 = (void*)(head);
   if (__exc_active()) {
     return 0;
   }
   {
-  const int ctl = (((((__maia_logical_tmp968 != 0)) ? (((__maia_logical_tmp967 != 0)) ? __maia_logical_tmp967 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try_table"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try_table"))) == 0)) : __maia_logical_tmp968)) ? (maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")) : (0));
+  const int ctl = (((((__maia_logical_tmp1050 != 0)) ? (((__maia_logical_tmp1049 != 0)) ? __maia_logical_tmp1049 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("try_table"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("try_table"))) == 0)) : __maia_logical_tmp1050)) ? (maia_runtime_value_get_property__pvpv((void*)(head), (void*)"text")) : (0));
   if (__exc_active()) {
     return 0;
   }
@@ -54524,8 +53490,8 @@ int maia_closure_impl_130__pviii(void* __maia_env, int node, int ctx, int localC
   i++)
   {
   {
-  void* __maia_logical_tmp969 = (void*)(maia_runtime_value_get_index__pvi((void*)(direct), (int)(i)));
-  if ((((__maia_logical_tmp969 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(direct), (int)(i))), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("then"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(direct), (int)(i))), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("then"))) == 0) : __maia_logical_tmp969))
+  void* __maia_logical_tmp1051 = (void*)(maia_runtime_value_get_index__pvi((void*)(direct), (int)(i)));
+  if ((((__maia_logical_tmp1051 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(direct), (int)(i))), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("then"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(direct), (int)(i))), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("then"))) == 0) : __maia_logical_tmp1051))
   {
   {
   thenPos = i;
@@ -54548,8 +53514,8 @@ int maia_closure_impl_130__pviii(void* __maia_env, int node, int ctx, int localC
   {
   {
   const void* child = maia_runtime_value_get_index__pvi((void*)(direct), (int)(i));
-  void* __maia_logical_tmp970 = (void*)(child);
-  if ((((__maia_logical_tmp970 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("instr"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("instr"))) == 0) : __maia_logical_tmp970))
+  void* __maia_logical_tmp1052 = (void*)(child);
+  if ((((__maia_logical_tmp1052 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"type"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("instr"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"type")), maia_console_to_cstr_string__pv((const char*)("instr"))) == 0) : __maia_logical_tmp1052))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(emitInstrBuf__pvpvpv(child, ctx, nestedCtx)));
@@ -54661,8 +53627,8 @@ int maia_closure_impl_130__pviii(void* __maia_env, int node, int ctx, int localC
   }
   int child = (int)maia_iter_result_value__pv(__maia_res_68);
   {
-  double __maia_logical_tmp971 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("else"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("else"))) == 0));
-  if ((((__maia_logical_tmp971 != 0)) ? !((int)(foundElse)) : __maia_logical_tmp971))
+  double __maia_logical_tmp1053 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("else"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(child), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("else"))) == 0));
+  if ((((__maia_logical_tmp1053 != 0)) ? !((int)(foundElse)) : __maia_logical_tmp1053))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x05)))));
@@ -54748,8 +53714,8 @@ int maia_closure_impl_131__pviii(void* __maia_env, int node, int ctx, int localC
     int cc = (int)maia_iter_result_value__pv(__maia_res_70);
     {
       const void* firstTerm = maia_runtime_value_get_index__pvi((void*)(tAllTerminals__pv(cc)), (int)(0));
-      void* __maia_logical_tmp972 = (void*)(firstTerm);
-      if ((((__maia_logical_tmp972 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(firstTerm), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("catch_all"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(firstTerm), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("catch_all"))) == 0) : __maia_logical_tmp972)) {
+      void* __maia_logical_tmp1054 = (void*)(firstTerm);
+      if ((((__maia_logical_tmp1054 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(firstTerm), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("catch_all"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(firstTerm), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("catch_all"))) == 0) : __maia_logical_tmp1054)) {
         {
           maia_array_push__pvl((void*)(parts), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x19)))));
         }
@@ -54925,24 +53891,24 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   {
   {
   (maia_array_push__pvl((void*)(parts), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0xfb))))), maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(lookupOpcodeFB__i(op)))));
-  double __maia_logical_tmp973 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("ref.test"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("ref.test"))) == 0));
-  if ((((__maia_logical_tmp973 != 0)) ? __maia_logical_tmp973 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("ref.cast"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("ref.cast"))) == 0)))
+  double __maia_logical_tmp1055 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("ref.test"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("ref.test"))) == 0));
+  if ((((__maia_logical_tmp1055 != 0)) ? __maia_logical_tmp1055 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("ref.cast"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("ref.cast"))) == 0)))
   {
   {
   const void* rt = tChild__pvpviii(node, "reftype", 0, 0, 0);
-  void* __maia_logical_tmp974 = (void*)(rt);
-  void* __maia_logical_tmp975 = (void*)(rt);
-  const void* nullable = (((__maia_logical_tmp975 != 0)) ? maia_array_some__pvpv((void*)(tAllTerminals__pv(rt)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 66, 1, 0, 0))) : __maia_logical_tmp975);
+  void* __maia_logical_tmp1056 = (void*)(rt);
+  void* __maia_logical_tmp1057 = (void*)(rt);
+  const void* nullable = (((__maia_logical_tmp1057 != 0)) ? maia_array_some__pvpv((void*)(tAllTerminals__pv(rt)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 66, 1, 0, 0))) : __maia_logical_tmp1057);
   (maia_runtime_value_set_index__pvil((void*)(parts), (int)(1), (long)(encodeULEB128__pv(lookupOpcodeFB__i(op) + ((nullable) ? (1) : (0))))), encodeULEB128__pv(lookupOpcodeFB__i(op) + ((nullable) ? (1) : (0))));
-  void* __maia_logical_tmp976 = (void*)(rt);
-  void* __maia_logical_tmp977 = (void*)(rt);
-  maia_array_push__pvl((void*)(parts), (long)(emitHeapType__pvpv((((__maia_logical_tmp977 != 0)) ? __maia_logical_tmp977 : node), ctx)));
+  void* __maia_logical_tmp1058 = (void*)(rt);
+  void* __maia_logical_tmp1059 = (void*)(rt);
+  maia_array_push__pvl((void*)(parts), (long)(emitHeapType__pvpv((((__maia_logical_tmp1059 != 0)) ? __maia_logical_tmp1059 : node), ctx)));
   }
   }
   else
   {
-  double __maia_logical_tmp978 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_cast"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_cast"))) == 0));
-  if ((((__maia_logical_tmp978 != 0)) ? __maia_logical_tmp978 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_cast_fail"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_cast_fail"))) == 0)))
+  double __maia_logical_tmp1060 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_cast"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_cast"))) == 0));
+  if ((((__maia_logical_tmp1060 != 0)) ? __maia_logical_tmp1060 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_cast_fail"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_cast_fail"))) == 0)))
   {
   {
   const double labelIdx = resolveLabelIdx__pvpv(tFindFirst__pvpv(node, "labelidx"), localCtx);
@@ -54966,10 +53932,10 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp979 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.get"))) == 0));
-  double __maia_logical_tmp980 = (double)((((__maia_logical_tmp979 != 0)) ? __maia_logical_tmp979 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.get_s"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.get_s"))) == 0)));
-  double __maia_logical_tmp981 = (double)((((__maia_logical_tmp980 != 0)) ? __maia_logical_tmp980 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.get_u"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.get_u"))) == 0)));
-  if ((((__maia_logical_tmp981 != 0)) ? __maia_logical_tmp981 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.set"))) == 0)))
+  double __maia_logical_tmp1061 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.get"))) == 0));
+  double __maia_logical_tmp1062 = (double)((((__maia_logical_tmp1061 != 0)) ? __maia_logical_tmp1061 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.get_s"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.get_s"))) == 0)));
+  double __maia_logical_tmp1063 = (double)((((__maia_logical_tmp1062 != 0)) ? __maia_logical_tmp1062 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.get_u"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.get_u"))) == 0)));
+  if ((((__maia_logical_tmp1063 != 0)) ? __maia_logical_tmp1063 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.set"))) == 0)))
   {
   {
   const void* ti = tFindFirst__pvpv(node, "typeidx");
@@ -54980,10 +53946,10 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp982 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.new"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.new"))) == 0));
-  double __maia_logical_tmp983 = (double)((((__maia_logical_tmp982 != 0)) ? __maia_logical_tmp982 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.new_default"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.new_default"))) == 0)));
-  double __maia_logical_tmp984 = (double)((((__maia_logical_tmp983 != 0)) ? __maia_logical_tmp983 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new"))) == 0)));
-  if ((((__maia_logical_tmp984 != 0)) ? __maia_logical_tmp984 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_default"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new_default"))) == 0)))
+  double __maia_logical_tmp1064 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.new"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.new"))) == 0));
+  double __maia_logical_tmp1065 = (double)((((__maia_logical_tmp1064 != 0)) ? __maia_logical_tmp1064 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("struct.new_default"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("struct.new_default"))) == 0)));
+  double __maia_logical_tmp1066 = (double)((((__maia_logical_tmp1065 != 0)) ? __maia_logical_tmp1065 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new"))) == 0)));
+  if ((((__maia_logical_tmp1066 != 0)) ? __maia_logical_tmp1066 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_default"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new_default"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv(tFindFirst__pvpv(node, "typeidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeIds")))));
@@ -55001,8 +53967,8 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp985 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_data"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new_data"))) == 0));
-  if ((((__maia_logical_tmp985 != 0)) ? __maia_logical_tmp985 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.init_data"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.init_data"))) == 0)))
+  double __maia_logical_tmp1067 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_data"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new_data"))) == 0));
+  if ((((__maia_logical_tmp1067 != 0)) ? __maia_logical_tmp1067 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.init_data"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.init_data"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv(tFindFirst__pvpv(node, "typeidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeIds")))));
@@ -55011,8 +53977,8 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp986 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_elem"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new_elem"))) == 0));
-  if ((((__maia_logical_tmp986 != 0)) ? __maia_logical_tmp986 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.init_elem"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.init_elem"))) == 0)))
+  double __maia_logical_tmp1068 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.new_elem"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.new_elem"))) == 0));
+  if ((((__maia_logical_tmp1068 != 0)) ? __maia_logical_tmp1068 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.init_elem"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.init_elem"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv(tFindFirst__pvpv(node, "typeidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeIds")))));
@@ -55021,11 +53987,11 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp987 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.get"))) == 0));
-  double __maia_logical_tmp988 = (double)((((__maia_logical_tmp987 != 0)) ? __maia_logical_tmp987 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.get_s"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.get_s"))) == 0)));
-  double __maia_logical_tmp989 = (double)((((__maia_logical_tmp988 != 0)) ? __maia_logical_tmp988 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.get_u"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.get_u"))) == 0)));
-  double __maia_logical_tmp990 = (double)((((__maia_logical_tmp989 != 0)) ? __maia_logical_tmp989 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.set"))) == 0)));
-  if ((((__maia_logical_tmp990 != 0)) ? __maia_logical_tmp990 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.fill"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.fill"))) == 0)))
+  double __maia_logical_tmp1069 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.get"))) == 0));
+  double __maia_logical_tmp1070 = (double)((((__maia_logical_tmp1069 != 0)) ? __maia_logical_tmp1069 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.get_s"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.get_s"))) == 0)));
+  double __maia_logical_tmp1071 = (double)((((__maia_logical_tmp1070 != 0)) ? __maia_logical_tmp1070 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.get_u"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.get_u"))) == 0)));
+  double __maia_logical_tmp1072 = (double)((((__maia_logical_tmp1071 != 0)) ? __maia_logical_tmp1071 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.set"))) == 0)));
+  if ((((__maia_logical_tmp1072 != 0)) ? __maia_logical_tmp1072 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("array.fill"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("array.fill"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv(tFindFirst__pvpv(node, "typeidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeIds")))));
@@ -55105,8 +54071,8 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   else
   {
   {
-  void* __maia_logical_tmp991 = (void*)(maia_str_startsWith__pvpv((const char*)(op), (const char*)("v128.load")));
-  if ((((__maia_logical_tmp991 != 0)) ? __maia_logical_tmp991 : maia_str_startsWith__pvpv((const char*)(op), (const char*)("v128.store"))))
+  void* __maia_logical_tmp1073 = (void*)(maia_str_startsWith__pvpv((const char*)(op), (const char*)("v128.load")));
+  if ((((__maia_logical_tmp1073 != 0)) ? __maia_logical_tmp1073 : maia_str_startsWith__pvpv((const char*)(op), (const char*)("v128.store"))))
   {
   maia_array_push__pvl((void*)(parts), (long)(emitMemarg__pvpvi(node, ctx, op)));
   }
@@ -55130,9 +54096,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   {
   {
   const void* laneNode = tFindFirst__pvpv(node, "laneidx");
-  void* __maia_logical_tmp992 = (void*)(laneNode);
-  void* __maia_logical_tmp993 = (void*)(laneNode);
-  const void* laneT = (((__maia_logical_tmp993 != 0)) ? maia_array_find__pvpv((void*)(tAllTerminals__pv(laneNode)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 74, 1, 0, 0))) : __maia_logical_tmp993);
+  void* __maia_logical_tmp1074 = (void*)(laneNode);
+  void* __maia_logical_tmp1075 = (void*)(laneNode);
+  const void* laneT = (((__maia_logical_tmp1075 != 0)) ? maia_array_find__pvpv((void*)(tAllTerminals__pv(laneNode)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 74, 1, 0, 0))) : __maia_logical_tmp1075);
   if (!((int)(laneT)))
   {
   const char* __maia_tpl_134 = maia_console_to_cstr_ptr__pv((void*)(op));
@@ -55146,9 +54112,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   const void* bits = __maiaregex__match((const char*)(op), (void*)(__maiaregex__new("(?:load|store)(8|16|32|64)_lane", "")));
   const int laneWidthStr = ((bits) ? (maia_runtime_value_get_index__pvi((void*)(bits), (int)(1))) : (maia_runtime_value_get_index__pvi((void*)(__maiaregex__match((const char*)(op), (void*)(__maiaregex__new("^[if](8|16|32|64)x", "")))), (int)(1))));
   const double laneCount = ((double)(128) / (double)(__Number(laneWidthStr)));
-  double __maia_logical_tmp994 = (double)(!((int)(((double)(long)((double)(lane)) == (double)((double)(lane))))));
-  double __maia_logical_tmp995 = (double)((((__maia_logical_tmp994 != 0)) ? __maia_logical_tmp994 : lane < 0));
-  if ((((__maia_logical_tmp995 != 0)) ? __maia_logical_tmp995 : lane >= laneCount))
+  double __maia_logical_tmp1076 = (double)(!((int)(((double)(long)((double)(lane)) == (double)((double)(lane))))));
+  double __maia_logical_tmp1077 = (double)((((__maia_logical_tmp1076 != 0)) ? __maia_logical_tmp1076 : lane < 0));
+  if ((((__maia_logical_tmp1077 != 0)) ? __maia_logical_tmp1077 : lane >= laneCount))
   {
   const char* __maia_tpl_136 = maia_console_to_cstr_ptr__pv((void*)(op));
   const char* __maia_tpl_137 = maia_console_to_cstr_number__d((double)(lane));
@@ -55236,9 +54202,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp996 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.grow"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.grow"))) == 0));
-  double __maia_logical_tmp997 = (double)((((__maia_logical_tmp996 != 0)) ? __maia_logical_tmp996 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.size"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.size"))) == 0)));
-  if ((((__maia_logical_tmp997 != 0)) ? __maia_logical_tmp997 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.fill"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.fill"))) == 0)))
+  double __maia_logical_tmp1078 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.grow"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.grow"))) == 0));
+  double __maia_logical_tmp1079 = (double)((((__maia_logical_tmp1078 != 0)) ? __maia_logical_tmp1078 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.size"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.size"))) == 0)));
+  if ((((__maia_logical_tmp1079 != 0)) ? __maia_logical_tmp1079 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.fill"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.fill"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv(tFindFirst__pvpv(node, "tableidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"tableIds")))));
@@ -55286,11 +54252,11 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   {
   {
   const void* value = tFindFirst__pvpv(node, "floatValue");
-  const char* __maia_str_chain_18 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 77, 1, 0, 0)))), (const char*)(""));
-  void* __maia_logical_tmp998 = (void*)(value);
-  const char* __maia_str_chain_19 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 77, 1, 0, 0)))), (const char*)(""));
-  void* __maia_logical_tmp999 = (void*)(value);
-  maia_array_push__pvl((void*)(parts), (long)(encodeWatFloat__pvd((((__maia_logical_tmp999 != 0)) ? __maia_str_chain_19 : __maia_logical_tmp999), 32)));
+  const char* __maia_str_chain_20 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 77, 1, 0, 0)))), (const char*)(""));
+  void* __maia_logical_tmp1080 = (void*)(value);
+  const char* __maia_str_chain_21 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 77, 1, 0, 0)))), (const char*)(""));
+  void* __maia_logical_tmp1081 = (void*)(value);
+  maia_array_push__pvl((void*)(parts), (long)(encodeWatFloat__pvd((((__maia_logical_tmp1081 != 0)) ? __maia_str_chain_21 : __maia_logical_tmp1081), 32)));
   }
   }
   else
@@ -55299,18 +54265,18 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   {
   {
   const void* value = tFindFirst__pvpv(node, "floatValue");
-  const char* __maia_str_chain_20 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 78, 1, 0, 0)))), (const char*)(""));
-  void* __maia_logical_tmp1000 = (void*)(value);
-  const char* __maia_str_chain_21 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 78, 1, 0, 0)))), (const char*)(""));
-  void* __maia_logical_tmp1001 = (void*)(value);
-  maia_array_push__pvl((void*)(parts), (long)(encodeWatFloat__pvd((((__maia_logical_tmp1001 != 0)) ? __maia_str_chain_21 : __maia_logical_tmp1001), 64)));
+  const char* __maia_str_chain_22 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 78, 1, 0, 0)))), (const char*)(""));
+  void* __maia_logical_tmp1082 = (void*)(value);
+  const char* __maia_str_chain_23 = __maia_array_join((void*)(maia_array_map__pvpv((void*)(tAllTerminals__pv(value)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 78, 1, 0, 0)))), (const char*)(""));
+  void* __maia_logical_tmp1083 = (void*)(value);
+  maia_array_push__pvl((void*)(parts), (long)(encodeWatFloat__pvd((((__maia_logical_tmp1083 != 0)) ? __maia_str_chain_23 : __maia_logical_tmp1083), 64)));
   }
   }
   else
   {
-  double __maia_logical_tmp1002 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("local.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("local.get"))) == 0));
-  double __maia_logical_tmp1003 = (double)((((__maia_logical_tmp1002 != 0)) ? __maia_logical_tmp1002 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("local.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("local.set"))) == 0)));
-  if ((((__maia_logical_tmp1003 != 0)) ? __maia_logical_tmp1003 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("local.tee"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("local.tee"))) == 0)))
+  double __maia_logical_tmp1084 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("local.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("local.get"))) == 0));
+  double __maia_logical_tmp1085 = (double)((((__maia_logical_tmp1084 != 0)) ? __maia_logical_tmp1084 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("local.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("local.set"))) == 0)));
+  if ((((__maia_logical_tmp1085 != 0)) ? __maia_logical_tmp1085 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("local.tee"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("local.tee"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(resolveLocal__pvpv(node, localCtx))));
@@ -55318,19 +54284,19 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp1004 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("global.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("global.get"))) == 0));
-  if ((((__maia_logical_tmp1004 != 0)) ? __maia_logical_tmp1004 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("global.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("global.set"))) == 0)))
+  double __maia_logical_tmp1086 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("global.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("global.get"))) == 0));
+  if ((((__maia_logical_tmp1086 != 0)) ? __maia_logical_tmp1086 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("global.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("global.set"))) == 0)))
   {
   {
-  void* __maia_logical_tmp1005 = (void*)(tFindFirst__pvpv(node, "index"));
-  void* __maia_logical_tmp1006 = (void*)(tFindFirst__pvpv(node, "index"));
-  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1006 != 0)) ? __maia_logical_tmp1006 : tFindFirst__pvpv(node, "globalidx")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"globalIds")))));
+  void* __maia_logical_tmp1087 = (void*)(tFindFirst__pvpv(node, "index"));
+  void* __maia_logical_tmp1088 = (void*)(tFindFirst__pvpv(node, "index"));
+  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1088 != 0)) ? __maia_logical_tmp1088 : tFindFirst__pvpv(node, "globalidx")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"globalIds")))));
   }
   }
   else
   {
-  double __maia_logical_tmp1007 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.get"))) == 0));
-  if ((((__maia_logical_tmp1007 != 0)) ? __maia_logical_tmp1007 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.set"))) == 0)))
+  double __maia_logical_tmp1089 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.get"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.get"))) == 0));
+  if ((((__maia_logical_tmp1089 != 0)) ? __maia_logical_tmp1089 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("table.set"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("table.set"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv(tFindFirst__pvpv(node, "tableidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"tableIds")))));
@@ -55341,9 +54307,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   if (((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("call"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("call"))) == 0))
   {
   {
-  void* __maia_logical_tmp1008 = (void*)(tFindFirst__pvpv(node, "funcidx"));
-  void* __maia_logical_tmp1009 = (void*)(tFindFirst__pvpv(node, "funcidx"));
-  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1009 != 0)) ? __maia_logical_tmp1009 : tFindFirst__pvpv(node, "index")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"funcIds")))));
+  void* __maia_logical_tmp1090 = (void*)(tFindFirst__pvpv(node, "funcidx"));
+  void* __maia_logical_tmp1091 = (void*)(tFindFirst__pvpv(node, "funcidx"));
+  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1091 != 0)) ? __maia_logical_tmp1091 : tFindFirst__pvpv(node, "index")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"funcIds")))));
   }
   }
   else
@@ -55352,9 +54318,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   {
   {
   (maia_runtime_value_set_index__pvil((void*)(parts), (int)(0), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x12))))), bufFrom__pv(maia_arr_literal1__l((long)(0x12))));
-  void* __maia_logical_tmp1010 = (void*)(tFindFirst__pvpv(node, "funcidx"));
-  void* __maia_logical_tmp1011 = (void*)(tFindFirst__pvpv(node, "funcidx"));
-  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1011 != 0)) ? __maia_logical_tmp1011 : tFindFirst__pvpv(node, "index")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"funcIds")))));
+  void* __maia_logical_tmp1092 = (void*)(tFindFirst__pvpv(node, "funcidx"));
+  void* __maia_logical_tmp1093 = (void*)(tFindFirst__pvpv(node, "funcidx"));
+  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1093 != 0)) ? __maia_logical_tmp1093 : tFindFirst__pvpv(node, "index")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"funcIds")))));
   }
   }
   else
@@ -55400,15 +54366,15 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp1012 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br"))) == 0));
-  double __maia_logical_tmp1013 = (double)((((__maia_logical_tmp1012 != 0)) ? __maia_logical_tmp1012 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_if"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_if"))) == 0)));
-  double __maia_logical_tmp1014 = (double)((((__maia_logical_tmp1013 != 0)) ? __maia_logical_tmp1013 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_null"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_null"))) == 0)));
-  if ((((__maia_logical_tmp1014 != 0)) ? __maia_logical_tmp1014 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_non_null"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_non_null"))) == 0)))
+  double __maia_logical_tmp1094 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br"))) == 0));
+  double __maia_logical_tmp1095 = (double)((((__maia_logical_tmp1094 != 0)) ? __maia_logical_tmp1094 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_if"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_if"))) == 0)));
+  double __maia_logical_tmp1096 = (double)((((__maia_logical_tmp1095 != 0)) ? __maia_logical_tmp1095 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_null"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_null"))) == 0)));
+  if ((((__maia_logical_tmp1096 != 0)) ? __maia_logical_tmp1096 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("br_on_non_null"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("br_on_non_null"))) == 0)))
   {
   {
-  void* __maia_logical_tmp1015 = (void*)(tFindFirst__pvpv(node, "labelidx"));
-  void* __maia_logical_tmp1016 = (void*)(tFindFirst__pvpv(node, "labelidx"));
-  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(resolveLabelIdx__pvpv((((__maia_logical_tmp1016 != 0)) ? __maia_logical_tmp1016 : tFindFirst__pvpv(node, "index")), localCtx))));
+  void* __maia_logical_tmp1097 = (void*)(tFindFirst__pvpv(node, "labelidx"));
+  void* __maia_logical_tmp1098 = (void*)(tFindFirst__pvpv(node, "labelidx"));
+  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(resolveLabelIdx__pvpv((((__maia_logical_tmp1098 != 0)) ? __maia_logical_tmp1098 : tFindFirst__pvpv(node, "index")), localCtx))));
   }
   }
   else
@@ -55467,9 +54433,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   if (((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("rethrow"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("rethrow"))) == 0))
   {
   {
-  void* __maia_logical_tmp1017 = (void*)(tFindFirst__pvpv(node, "labelidx"));
-  void* __maia_logical_tmp1018 = (void*)(tFindFirst__pvpv(node, "labelidx"));
-  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(resolveLabelIdx__pvpv((((__maia_logical_tmp1018 != 0)) ? __maia_logical_tmp1018 : tFindFirst__pvpv(node, "index")), localCtx))));
+  void* __maia_logical_tmp1099 = (void*)(tFindFirst__pvpv(node, "labelidx"));
+  void* __maia_logical_tmp1100 = (void*)(tFindFirst__pvpv(node, "labelidx"));
+  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(resolveLabelIdx__pvpv((((__maia_logical_tmp1100 != 0)) ? __maia_logical_tmp1100 : tFindFirst__pvpv(node, "index")), localCtx))));
   }
   }
   else
@@ -55477,9 +54443,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   if (((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("ref.null"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("ref.null"))) == 0))
   {
   {
-  void* __maia_logical_tmp1019 = (void*)(tChild__pvpviii(node, "heaptype", 0, 0, 0));
-  void* __maia_logical_tmp1020 = (void*)(tChild__pvpviii(node, "heaptype", 0, 0, 0));
-  maia_array_push__pvl((void*)(parts), (long)(emitHeapType__pvpv((((__maia_logical_tmp1020 != 0)) ? __maia_logical_tmp1020 : node), ctx)));
+  void* __maia_logical_tmp1101 = (void*)(tChild__pvpviii(node, "heaptype", 0, 0, 0));
+  void* __maia_logical_tmp1102 = (void*)(tChild__pvpviii(node, "heaptype", 0, 0, 0));
+  maia_array_push__pvl((void*)(parts), (long)(emitHeapType__pvpv((((__maia_logical_tmp1102 != 0)) ? __maia_logical_tmp1102 : node), ctx)));
   }
   }
   else
@@ -55487,9 +54453,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   if (((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("ref.func"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("ref.func"))) == 0))
   {
   {
-  void* __maia_logical_tmp1021 = (void*)(tFindFirst__pvpv(node, "funcidx"));
-  void* __maia_logical_tmp1022 = (void*)(tFindFirst__pvpv(node, "funcidx"));
-  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1022 != 0)) ? __maia_logical_tmp1022 : tFindFirst__pvpv(node, "index")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"funcIds")))));
+  void* __maia_logical_tmp1103 = (void*)(tFindFirst__pvpv(node, "funcidx"));
+  void* __maia_logical_tmp1104 = (void*)(tFindFirst__pvpv(node, "funcidx"));
+  maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(tResolveIdxNode__pvpv((((__maia_logical_tmp1104 != 0)) ? __maia_logical_tmp1104 : tFindFirst__pvpv(node, "index")), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"funcIds")))));
   }
   }
   else
@@ -55497,9 +54463,9 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   if (((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("select"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("select"))) == 0))
   {
   {
-  void* __maia_logical_tmp1023 = (void*)(tFindFirst__pvpv(node, "resultTypes"));
-  void* __maia_logical_tmp1024 = (void*)(tFindFirst__pvpv(node, "resultTypes"));
-  const void* rt = (((__maia_logical_tmp1024 != 0)) ? __maia_logical_tmp1024 : tFindFirst__pvpv(node, "resultDecl"));
+  void* __maia_logical_tmp1105 = (void*)(tFindFirst__pvpv(node, "resultTypes"));
+  void* __maia_logical_tmp1106 = (void*)(tFindFirst__pvpv(node, "resultTypes"));
+  const void* rt = (((__maia_logical_tmp1106 != 0)) ? __maia_logical_tmp1106 : tFindFirst__pvpv(node, "resultDecl"));
   if (rt)
   {
   {
@@ -55523,8 +54489,8 @@ int maia_closure_impl_133__pviii(void* __maia_env, int node, int ctx, int localC
   }
   else
   {
-  double __maia_logical_tmp1025 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("memory.size"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("memory.size"))) == 0));
-  if ((((__maia_logical_tmp1025 != 0)) ? __maia_logical_tmp1025 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("memory.grow"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("memory.grow"))) == 0)))
+  double __maia_logical_tmp1107 = (double)(((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("memory.size"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("memory.size"))) == 0));
+  if ((((__maia_logical_tmp1107 != 0)) ? __maia_logical_tmp1107 : ((unsigned long)((const char*)(long)(op)) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("memory.grow"))) >= 1024 && strcmp((const char*)(long)(op), maia_console_to_cstr_string__pv((const char*)("memory.grow"))) == 0)))
   {
   {
   maia_array_push__pvl((void*)(parts), (long)(encodeULEB128__pv(resolveMemoryIndex__pvpv(tFindFirst__pvpv(node, "memidx"), ctx))));
@@ -55615,9 +54581,9 @@ int maia_closure_impl_135__pvii(void* __maia_env, int btNode, int ctx) {
           }
         }
       }
-      void* __maia_logical_tmp1026 = (void*)(hasExplicitType);
-      void* __maia_logical_tmp1027 = (void*)((((__maia_logical_tmp1026 != 0)) ? __maia_logical_tmp1026 : maia_runtime_value_length__pv((void*)(paramDecls)) > 0));
-      if ((((__maia_logical_tmp1027 != 0)) ? __maia_logical_tmp1027 : maia_runtime_value_length__pv((void*)(resultVts)) > 1)) {
+      void* __maia_logical_tmp1108 = (void*)(hasExplicitType);
+      void* __maia_logical_tmp1109 = (void*)((((__maia_logical_tmp1108 != 0)) ? __maia_logical_tmp1108 : maia_runtime_value_length__pv((void*)(paramDecls)) > 0));
+      if ((((__maia_logical_tmp1109 != 0)) ? __maia_logical_tmp1109 : maia_runtime_value_length__pv((void*)(resultVts)) > 1)) {
         {
           return (int)(encodeSLEB33Index__pv(resolveTypeUse__pvpv(ctx, tu)));
         }
@@ -55634,17 +54600,17 @@ int maia_closure_impl_135__pvii(void* __maia_env, int btNode, int ctx) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1028 = (void*)(tChild__pvpviii(btNode, "resultDecl", 0, 0, 0));
+  void* __maia_logical_tmp1110 = (void*)(tChild__pvpviii(btNode, "resultDecl", 0, 0, 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1029 = (void*)(tChild__pvpviii(btNode, "resultDecl", 0, 0, 0));
+  void* __maia_logical_tmp1111 = (void*)(tChild__pvpviii(btNode, "resultDecl", 0, 0, 0));
   if (__exc_active()) {
     return 0;
   }
   {
-  const void* rd = (((__maia_logical_tmp1029 != 0)) ? __maia_logical_tmp1029 : tChild__pvpviii(btNode, "resultTypes", 0, 0, 0));
+  const void* rd = (((__maia_logical_tmp1111 != 0)) ? __maia_logical_tmp1111 : tChild__pvpviii(btNode, "resultTypes", 0, 0, 0));
   if (__exc_active()) {
     return 0;
   }
@@ -55699,16 +54665,16 @@ int maia_closure_impl_136__pvii(void* __maia_env, int node, int localCtx) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1030 = (void*)(idTerm);
+  void* __maia_logical_tmp1112 = (void*)(idTerm);
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1031 = (void*)((((__maia_logical_tmp1030 != 0)) ? localCtx : __maia_logical_tmp1030));
+  void* __maia_logical_tmp1113 = (void*)((((__maia_logical_tmp1112 != 0)) ? localCtx : __maia_logical_tmp1112));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp1031 != 0)) ? maia_array_isArray__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(localCtx), (void*)"labelStack"))) : __maia_logical_tmp1031)) {
+  if ((((__maia_logical_tmp1113 != 0)) ? maia_array_isArray__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(localCtx), (void*)"labelStack"))) : __maia_logical_tmp1113)) {
     {
       {
         double i = 0;
@@ -58727,9 +57693,9 @@ int maia_closure_impl_143__pvii(void* __maia_env, int text, int width) {
   }
   else
   {
-  void* __maia_logical_tmp1032 = (void*)(maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("nan:0x")));
-  double __maia_logical_tmp1033 = (double)((strcmp(maia_console_to_cstr_string__pv((const char*)(magnitude)), maia_console_to_cstr_string__pv((const char*)("nan"))) == 0));
-  if ((((__maia_logical_tmp1033 != 0)) ? __maia_logical_tmp1033 : (((__maia_logical_tmp1032 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^[0-9a-fA-F_]+$", "")), (const char*)(__maia_str_slice((const char*)(magnitude), (int)(6), (int)(-1), 0))) : __maia_logical_tmp1032)))
+  void* __maia_logical_tmp1114 = (void*)(maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("nan:0x")));
+  double __maia_logical_tmp1115 = (double)((strcmp(maia_console_to_cstr_string__pv((const char*)(magnitude)), maia_console_to_cstr_string__pv((const char*)("nan"))) == 0));
+  if ((((__maia_logical_tmp1115 != 0)) ? __maia_logical_tmp1115 : (((__maia_logical_tmp1114 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("^[0-9a-fA-F_]+$", "")), (const char*)(__maia_str_slice((const char*)(magnitude), (int)(6), (int)(-1), 0))) : __maia_logical_tmp1114)))
   {
   {
   void* payloadBn = 0;
@@ -58742,13 +57708,13 @@ int maia_closure_impl_143__pvii(void* __maia_env, int text, int width) {
   else
   {
   {
-  const char* __maia_str_chain_22 = __maiaregex__replace((const char*)(__maia_str_slice((const char*)(magnitude), (int)(4), (int)(-1), 0)), (void*)(__maiaregex__new("_", "g")), (const char*)(""));
-  payloadBn = bnFromDigits__pvi(__maia_str_chain_22, 1);
+  const char* __maia_str_chain_24 = __maiaregex__replace((const char*)(__maia_str_slice((const char*)(magnitude), (int)(4), (int)(-1), 0)), (void*)(__maiaregex__new("_", "g")), (const char*)(""));
+  payloadBn = bnFromDigits__pvi(__maia_str_chain_24, 1);
   }
   }
   void* maxPayload = bnShl__pvd(maia_arr_literal1__l((long)(1)), fraction);
-  int __maia_logical_tmp1034 = bnIsZero__i(payloadBn);
-  if ((((__maia_logical_tmp1034 != 0)) ? __maia_logical_tmp1034 : bnCmp__pvpv(payloadBn, maxPayload) >= 0))
+  int __maia_logical_tmp1116 = bnIsZero__i(payloadBn);
+  if ((((__maia_logical_tmp1116 != 0)) ? __maia_logical_tmp1116 : bnCmp__pvpv(payloadBn, maxPayload) >= 0))
   {
   {
   const char* __maia_console_tmp132 = (const char*)maia_console_concat2__pvpv("Invalid f", maia_console_to_cstr_number__d((double)((double)(width))));
@@ -58764,14 +57730,14 @@ int maia_closure_impl_143__pvii(void* __maia_env, int text, int width) {
   if (width == 32)
   {
   {
-  lo = maia_ushift_r__ii((int)((int)((int)(0x7f800000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(0))))), (int)((int)(0)));
+  lo = (int)((int)(0x7f800000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(0)))) | (int)(0);
   }
   }
   else
   {
   {
   lo = maia_runtime_value_get_index__pvi((void*)(pPair), (int)(0));
-  hi = maia_ushift_r__ii((int)((int)((int)(0x7ff00000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(1))))), (int)((int)(0)));
+  hi = (int)((int)(0x7ff00000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(1)))) | (int)(0);
   }
   }
   }
@@ -58779,9 +57745,9 @@ int maia_closure_impl_143__pvii(void* __maia_env, int text, int width) {
   else
   {
   {
-  void* __maia_logical_tmp1035 = (void*)(maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("0x")));
-  void* __maia_logical_tmp1036 = (void*)(maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("0x")));
-  void* isHex = (((__maia_logical_tmp1036 != 0)) ? __maia_logical_tmp1036 : maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("0X")));
+  void* __maia_logical_tmp1117 = (void*)(maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("0x")));
+  void* __maia_logical_tmp1118 = (void*)(maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("0x")));
+  void* isHex = (((__maia_logical_tmp1118 != 0)) ? __maia_logical_tmp1118 : maia_str_startsWith__pvpv((const char*)(magnitude), (const char*)("0X")));
   const char* body = ((isHex) ? (__maia_str_slice((const char*)(magnitude), (int)(2), (int)(-1), 0)) : (magnitude));
   double expSep = ((isHex) ? (((maia_str_indexOf__pvpvi((const char*)(body), (const char*)("p"), (int)(0)) != -1) ? (maia_str_indexOf__pvpvi((const char*)(body), (const char*)("p"), (int)(0))) : (maia_str_indexOf__pvpvi((const char*)(body), (const char*)("P"), (int)(0))))) : (((maia_str_indexOf__pvpvi((const char*)(body), (const char*)("e"), (int)(0)) != -1) ? (maia_str_indexOf__pvpvi((const char*)(body), (const char*)("e"), (int)(0))) : (maia_str_indexOf__pvpvi((const char*)(body), (const char*)("E"), (int)(0))))));
   const char* mantStr = ((expSep != -1) ? (__maia_str_slice((const char*)(body), (int)(0), (int)(expSep), 1)) : (body));
@@ -58790,14 +57756,14 @@ int maia_closure_impl_143__pvii(void* __maia_env, int text, int width) {
   const char* wholeRaw = ((dotIdx != -1) ? (__maia_str_slice((const char*)(mantStr), (int)(0), (int)(dotIdx), 1)) : (mantStr));
   const char* tailRaw = ((dotIdx != -1) ? (__maia_str_slice((const char*)(mantStr), (int)(dotIdx + 1), (int)(-1), 0)) : (""));
   void* isValidSeg = maia_closure_alloc__iiipv(7, 2, 0, 0);
-  double __maia_logical_tmp1037 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("+"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0))), maia_console_to_cstr_string__pv((const char*)("+"))) == 0));
-  int expUnsigned = (((((__maia_logical_tmp1037 != 0)) ? __maia_logical_tmp1037 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0))), maia_console_to_cstr_string__pv((const char*)("-"))) == 0))) ? (__maia_str_slice((const char*)(expStrPart), (int)(1), (int)(-1), 0)) : (expStrPart));
-  double __maia_logical_tmp1038 = (double)(dotIdx != -1);
-  double __maia_logical_tmp1039 = (double)((((__maia_logical_tmp1038 != 0)) ? (strcmp(maia_console_to_cstr_string__pv((const char*)(tailRaw)), maia_console_to_cstr_string__pv((const char*)(""))) != 0) : __maia_logical_tmp1038));
-  double __maia_logical_tmp1040 = (double)(expSep != -1);
-  void* __maia_logical_tmp1041 = (void*)(!((int)(maia_closure_call_i32_2__pvii((void*)(isValidSeg), (int)(wholeRaw), (int)(isHex)))));
-  void* __maia_logical_tmp1042 = (void*)((((__maia_logical_tmp1041 != 0)) ? __maia_logical_tmp1041 : (((__maia_logical_tmp1039 != 0)) ? !((int)(maia_closure_call_i32_2__pvii((void*)(isValidSeg), (int)(tailRaw), (int)(isHex)))) : __maia_logical_tmp1039)));
-  if ((((__maia_logical_tmp1042 != 0)) ? __maia_logical_tmp1042 : (((__maia_logical_tmp1040 != 0)) ? !((int)(maia_closure_call_i32_2__pvii((void*)(isValidSeg), (int)(expUnsigned), (int)(0)))) : __maia_logical_tmp1040)))
+  double __maia_logical_tmp1119 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("+"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0))), maia_console_to_cstr_string__pv((const char*)("+"))) == 0));
+  int expUnsigned = (((((__maia_logical_tmp1119 != 0)) ? __maia_logical_tmp1119 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expStrPart), (int)(0))), maia_console_to_cstr_string__pv((const char*)("-"))) == 0))) ? (__maia_str_slice((const char*)(expStrPart), (int)(1), (int)(-1), 0)) : (expStrPart));
+  double __maia_logical_tmp1120 = (double)(dotIdx != -1);
+  double __maia_logical_tmp1121 = (double)((((__maia_logical_tmp1120 != 0)) ? (strcmp(maia_console_to_cstr_string__pv((const char*)(tailRaw)), maia_console_to_cstr_string__pv((const char*)(""))) != 0) : __maia_logical_tmp1120));
+  double __maia_logical_tmp1122 = (double)(expSep != -1);
+  void* __maia_logical_tmp1123 = (void*)(!((int)(maia_closure_call_i32_2__pvii((void*)(isValidSeg), (int)(wholeRaw), (int)(isHex)))));
+  void* __maia_logical_tmp1124 = (void*)((((__maia_logical_tmp1123 != 0)) ? __maia_logical_tmp1123 : (((__maia_logical_tmp1121 != 0)) ? !((int)(maia_closure_call_i32_2__pvii((void*)(isValidSeg), (int)(tailRaw), (int)(isHex)))) : __maia_logical_tmp1121)));
+  if ((((__maia_logical_tmp1124 != 0)) ? __maia_logical_tmp1124 : (((__maia_logical_tmp1122 != 0)) ? !((int)(maia_closure_call_i32_2__pvii((void*)(isValidSeg), (int)(expUnsigned), (int)(0)))) : __maia_logical_tmp1122)))
   {
   {
   const char* __maia_console_tmp135 = (const char*)maia_console_concat2__pvpv("Invalid f", maia_console_to_cstr_number__d((double)((double)(width))));
@@ -58816,17 +57782,17 @@ int maia_closure_impl_143__pvii(void* __maia_env, int text, int width) {
   const char* digits = __maiaregex__replace((const char*)(__maia_console_tmp138), (void*)(__maiaregex__new("^0+", "")), (const char*)(""));
   void* numerator = ((digits) ? (bnFromDigits__pvi(digits, hex)) : (maia_arr_literal0()));
   void* denominator = maia_arr_literal1__l((long)(1));
-  const char* __maia_logical_tmp1043 = (const char*)(expStrPart);
-  int expClean = __maiaregex__replace((const char*)((((__maia_logical_tmp1043 != 0 && __maia_logical_tmp1043[0] != '\0')) ? __maia_logical_tmp1043 : "0")), (void*)(__maiaregex__new("_", "g")), (const char*)(""));
+  const char* __maia_logical_tmp1125 = (const char*)(expStrPart);
+  int expClean = __maiaregex__replace((const char*)((((__maia_logical_tmp1125 != 0 && __maia_logical_tmp1125[0] != '\0')) ? __maia_logical_tmp1125 : "0")), (void*)(__maiaregex__new("_", "g")), (const char*)(""));
   int expNeg = ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expClean), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expClean), (int)(0))), maia_console_to_cstr_string__pv((const char*)("-"))) == 0);
-  double __maia_logical_tmp1044 = (double)(expNeg);
-  int expMag = (((((__maia_logical_tmp1044 != 0)) ? __maia_logical_tmp1044 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expClean), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("+"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expClean), (int)(0))), maia_console_to_cstr_string__pv((const char*)("+"))) == 0))) ? (__maia_str_slice((const char*)(expClean), (int)(1), (int)(-1), 0)) : (expClean));
+  double __maia_logical_tmp1126 = (double)(expNeg);
+  int expMag = (((((__maia_logical_tmp1126 != 0)) ? __maia_logical_tmp1126 : ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expClean), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("+"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(expClean), (int)(0))), maia_console_to_cstr_string__pv((const char*)("+"))) == 0))) ? (__maia_str_slice((const char*)(expClean), (int)(1), (int)(-1), 0)) : (expClean));
   int expVal = ((maia_runtime_value_length__pv((void*)(expMag)) > 6) ? (((expNeg) ? (-10000) : (10000))) : ((int)(watParseInt__pvd(expClean, 10)) | (int)(0)));
   int tailLen = (int)(maia_runtime_value_length__pv((void*)(tail))) | (int)(0);
   int power = (int)(expVal - tailLen * ((hex) ? (4) : (1))) | (int)(0);
   int order = (int)(power + (int)(maia_runtime_value_length__pv((void*)(digits))) | (int)(0) * ((hex) ? (4) : (1))) | (int)(0);
-  double __maia_logical_tmp1045 = (double)(!((int)(bnIsZero__i(numerator))));
-  if ((((__maia_logical_tmp1045 != 0)) ? order > ((hex) ? (1100) : (400)) : __maia_logical_tmp1045))
+  double __maia_logical_tmp1127 = (double)(!((int)(bnIsZero__i(numerator))));
+  if ((((__maia_logical_tmp1127 != 0)) ? order > ((hex) ? (1100) : (400)) : __maia_logical_tmp1127))
   {
   const char* __maia_console_tmp139 = (const char*)maia_console_concat2__pvpv("f", maia_console_to_cstr_number__d((double)((double)(width))));
   const char* __maia_console_tmp140 = (const char*)maia_console_concat2__pvpv(__maia_console_tmp139, " literal overflow: ");
@@ -58964,9 +57930,9 @@ int maia_closure_impl_144__pvi(void* __maia_env, int text) {
   return (int)(maia_obj_literal2__pvlpvl((char*)"lo", (long)(0), (char*)"hi", (long)(0)));
   }
   if (__exc_active()) return 0;
-  const char* __maia_str_chain_23 = __maiaregex__replace((const char*)(maia_js_trim__pv((void*)(text))), (void*)(__maiaregex__new("_", "g")), (const char*)(""));
+  const char* __maia_str_chain_25 = __maiaregex__replace((const char*)(maia_js_trim__pv((void*)(text))), (void*)(__maiaregex__new("_", "g")), (const char*)(""));
   if (__exc_active()) return 0;
-  const char* s = __maia_str_chain_23;
+  const char* s = __maia_str_chain_25;
   int neg = 0;
   if (((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(0)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("-"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(s), (int)(0))), maia_console_to_cstr_string__pv((const char*)("-"))) == 0))
   {
@@ -58986,9 +57952,9 @@ int maia_closure_impl_144__pvi(void* __maia_env, int text) {
   }
   if (__exc_active()) return 0;
   double base = 10;
-  void* __maia_logical_tmp1046 = (void*)(maia_str_startsWith__pvpv((const char*)(s), (const char*)("0x")));
+  void* __maia_logical_tmp1128 = (void*)(maia_str_startsWith__pvpv((const char*)(s), (const char*)("0x")));
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp1046 != 0)) ? __maia_logical_tmp1046 : maia_str_startsWith__pvpv((const char*)(s), (const char*)("0X"))))
+  if ((((__maia_logical_tmp1128 != 0)) ? __maia_logical_tmp1128 : maia_str_startsWith__pvpv((const char*)(s), (const char*)("0X"))))
   {
   {
   base = 16;
@@ -59053,13 +58019,13 @@ int maia_closure_impl_146__pviii(void* __maia_env, int node, int ctx, int op) {
   i++)
   {
   {
-  double __maia_logical_tmp1047 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("offset="))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i))), maia_console_to_cstr_string__pv((const char*)("offset="))) == 0));
-  if ((((__maia_logical_tmp1047 != 0)) ? offsetAt == -1 : __maia_logical_tmp1047))
+  double __maia_logical_tmp1129 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("offset="))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i))), maia_console_to_cstr_string__pv((const char*)("offset="))) == 0));
+  if ((((__maia_logical_tmp1129 != 0)) ? offsetAt == -1 : __maia_logical_tmp1129))
   {
   offsetAt = i;
   }
-  double __maia_logical_tmp1048 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("align="))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i))), maia_console_to_cstr_string__pv((const char*)("align="))) == 0));
-  if ((((__maia_logical_tmp1048 != 0)) ? alignAt == -1 : __maia_logical_tmp1048))
+  double __maia_logical_tmp1130 = (double)(((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("align="))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(terms), (int)(i))), maia_console_to_cstr_string__pv((const char*)("align="))) == 0));
+  if ((((__maia_logical_tmp1130 != 0)) ? alignAt == -1 : __maia_logical_tmp1130))
   {
   alignAt = i;
   }
@@ -59071,11 +58037,11 @@ int maia_closure_impl_146__pviii(void* __maia_env, int node, int ctx, int op) {
   if (__exc_active()) return 0;
   const double align = ((alignAt < 0) ? (naturalAlignment__i(op)) : (watLog2__i(__Number(maia_runtime_value_get_index__pvi((void*)(terms), (int)(alignAt + 1))))));
   if (__exc_active()) return 0;
-  double __maia_logical_tmp1049 = (double)(watFloor__d(offset) != offset);
+  double __maia_logical_tmp1131 = (double)(watFloor__d(offset) != offset);
   if (__exc_active()) return 0;
-  double __maia_logical_tmp1050 = (double)((((__maia_logical_tmp1049 != 0)) ? __maia_logical_tmp1049 : offset < 0));
+  double __maia_logical_tmp1132 = (double)((((__maia_logical_tmp1131 != 0)) ? __maia_logical_tmp1131 : offset < 0));
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp1050 != 0)) ? __maia_logical_tmp1050 : offset > 4294967295.0))
+  if ((((__maia_logical_tmp1132 != 0)) ? __maia_logical_tmp1132 : offset > 4294967295.0))
   {
   const char* __maia_tpl_143 = maia_console_to_cstr_ptr__pv((void*)(op));
   const char* __maia_tpl_144 = maia_console_to_cstr_number__d((double)(offset));
@@ -59088,11 +58054,11 @@ int maia_closure_impl_146__pviii(void* __maia_env, int node, int ctx, int op) {
   }
   }
   if (__exc_active()) return 0;
-  double __maia_logical_tmp1051 = (double)(watFloor__d(align) != align);
+  double __maia_logical_tmp1133 = (double)(watFloor__d(align) != align);
   if (__exc_active()) return 0;
-  double __maia_logical_tmp1052 = (double)((((__maia_logical_tmp1051 != 0)) ? __maia_logical_tmp1051 : align < 0));
+  double __maia_logical_tmp1134 = (double)((((__maia_logical_tmp1133 != 0)) ? __maia_logical_tmp1133 : align < 0));
   if (__exc_active()) return 0;
-  if ((((__maia_logical_tmp1052 != 0)) ? __maia_logical_tmp1052 : align > naturalAlignment__i(op)))
+  if ((((__maia_logical_tmp1134 != 0)) ? __maia_logical_tmp1134 : align > naturalAlignment__i(op)))
   {
   const char* __maia_tpl_148 = maia_console_to_cstr_ptr__pv((void*)(op));
   const char* __maia_tpl_149 = maia_console_concat2__pvpv("Invalid ", __maia_tpl_148);
@@ -59123,8 +58089,8 @@ int maia_closure_impl_147__pvii(void* __maia_env, int indexNode, int ctx) {
   if (indexNode) {
     {
       const void* id = maia_array_find__pvpv((void*)(tAllTerminals__pv(indexNode)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 58, 1, 0, 0)));
-      void* __maia_logical_tmp1053 = (void*)(id);
-      if ((((__maia_logical_tmp1053 != 0)) ? !((int)(maia_collection_has__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"memIds")), (long)(maia_runtime_value_get_property__pvpv((void*)(id), (void*)"text"))))) : __maia_logical_tmp1053)) {
+      void* __maia_logical_tmp1135 = (void*)(id);
+      if ((((__maia_logical_tmp1135 != 0)) ? !((int)(maia_collection_has__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"memIds")), (long)(maia_runtime_value_get_property__pvpv((void*)(id), (void*)"text"))))) : __maia_logical_tmp1135)) {
         const char* __maia_tpl_151 = maia_console_to_cstr_ptr__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(id), (void*)"text")));
         const char* __maia_tpl_152 = maia_console_concat2__pvpv("Unknown memory ", __maia_tpl_151);
         { __exc_throw(1, (void*)(__new__Error(__maia_tpl_152))); return 0; }
@@ -59135,16 +58101,16 @@ int maia_closure_impl_147__pvii(void* __maia_env, int indexNode, int ctx) {
     return 0;
   }
   {
-  double __maia_logical_tmp1054 = (double)(!((int)(((double)(long)((double)(long)(memoryIndex)) == (double)((double)(long)(memoryIndex))))));
+  double __maia_logical_tmp1136 = (double)(!((int)(((double)(long)((double)(long)(memoryIndex)) == (double)((double)(long)(memoryIndex))))));
   if (__exc_active()) {
     return 0;
   }
   {
-  double __maia_logical_tmp1055 = (double)((((__maia_logical_tmp1054 != 0)) ? __maia_logical_tmp1054 : memoryIndex < 0));
+  double __maia_logical_tmp1137 = (double)((((__maia_logical_tmp1136 != 0)) ? __maia_logical_tmp1136 : memoryIndex < 0));
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp1055 != 0)) ? __maia_logical_tmp1055 : memoryIndex > 0xffffffff)) {
+  if ((((__maia_logical_tmp1137 != 0)) ? __maia_logical_tmp1137 : memoryIndex > 0xffffffff)) {
     const char* __maia_tpl_153 = maia_console_to_cstr_ptr__pv((void*)(memoryIndex));
     const char* __maia_tpl_154 = maia_console_concat2__pvpv("Invalid memory index ", __maia_tpl_153);
     { __exc_throw(1, (void*)(__new__Error(__maia_tpl_154))); return 0; }
@@ -59179,11 +58145,11 @@ int maia_closure_impl_149__pvii(void* __maia_env, int node, int localCtx) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1056 = (void*)(idTerm);
+  void* __maia_logical_tmp1138 = (void*)(idTerm);
   if (__exc_active()) {
     return 0;
   }
-  if ((((__maia_logical_tmp1056 != 0)) ? maia_collection_has__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(localCtx), (void*)"localMap")), (long)(maia_runtime_value_get_property__pvpv((void*)(idTerm), (void*)"text"))) : __maia_logical_tmp1056)) {
+  if ((((__maia_logical_tmp1138 != 0)) ? maia_collection_has__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(localCtx), (void*)"localMap")), (long)(maia_runtime_value_get_property__pvpv((void*)(idTerm), (void*)"text"))) : __maia_logical_tmp1138)) {
     return (int)(maia_map_get__pvl((void*)(maia_runtime_value_get_property__pvpv((void*)(localCtx), (void*)"localMap")), (long)(maia_runtime_value_get_property__pvpv((void*)(idTerm), (void*)"text"))));
   }
   if (__exc_active()) {
@@ -59255,8 +58221,8 @@ int maia_closure_impl_150__pvi(void* __maia_env, int pair) {
     return 0;
   }
   while (1) {
-    double __maia_logical_tmp1057 = (double)(hi > 0);
-    if (!((((__maia_logical_tmp1057 != 0)) ? __maia_logical_tmp1057 : lo > 0))) { break; }
+    double __maia_logical_tmp1139 = (double)(hi > 0);
+    if (!((((__maia_logical_tmp1139 != 0)) ? __maia_logical_tmp1139 : lo > 0))) { break; }
     {
       double qHi = watFloor__d(((double)(hi) / (double)(10)));
       double remHi = hi - qHi * 10;
@@ -59272,11 +58238,11 @@ int maia_closure_impl_150__pvi(void* __maia_env, int pair) {
     return 0;
   }
   {
-  const char* __maia_str_chain_24 = __maia_array_join((void*)(maia_closure_call_i32_0__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(digits), (void*)"reverse")))), (const char*)(""));
+  const char* __maia_str_chain_26 = __maia_array_join((void*)(maia_closure_call_i32_0__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(digits), (void*)"reverse")))), (const char*)(""));
   if (__exc_active()) {
     return 0;
   }
-  return (int)(__maia_str_chain_24);
+  return (int)(__maia_str_chain_26);
   }
   }
   }
@@ -59289,17 +58255,17 @@ int maia_closure_impl_150__pvi(void* __maia_env, int pair) {
 }
 
 int maia_closure_impl_151__pvi(void* __maia_env, int sourceWat) {
-  void* __maia_logical_tmp1058 = (void*)(sourceWat);
+  void* __maia_logical_tmp1140 = (void*)(sourceWat);
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1059 = (void*)(sourceWat);
+  void* __maia_logical_tmp1141 = (void*)(sourceWat);
   if (__exc_active()) {
     return 0;
   }
   {
-  const char* out = (const char*)((((__maia_logical_tmp1059 != 0)) ? __maia_logical_tmp1059 : ""));
+  const char* out = (const char*)((((__maia_logical_tmp1141 != 0)) ? __maia_logical_tmp1141 : ""));
   if (__exc_active()) {
     return 0;
   }
@@ -59418,7 +58384,7 @@ int maia_closure_impl_151__pvi(void* __maia_env, int sourceWat) {
 }
 
 int maia_closure_impl_152__pvi(void* __maia_env, int sourceWat) {
-  double out = sourceWat;
+  const char* out = sourceWat;
   out = __maiaregex__replace((const char*)(out), (void*)(__maiaregex__new("\\btable\\.copy(?=\\s*\\))", "g")), (const char*)("table.copy 0 0"));
   if (__exc_active()) {
     return 0;
@@ -59443,17 +58409,17 @@ int maia_closure_impl_152__pvi(void* __maia_env, int sourceWat) {
 }
 
 int maia_closure_impl_153__pvi(void* __maia_env, int ctx) {
-  void* __maia_logical_tmp1060 = (void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries"));
+  void* __maia_logical_tmp1142 = (void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries"));
   if (__exc_active()) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1061 = (void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries"));
+  void* __maia_logical_tmp1143 = (void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries"));
   if (__exc_active()) {
     return 0;
   }
   {
-  const void* entries = (((((__maia_logical_tmp1061 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries"))) > 0 : __maia_logical_tmp1061)) ? (maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries")) : (maia_array_map__pvpv((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"types")), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 30, 1, 0, 0)))));
+  const void* entries = (((((__maia_logical_tmp1143 != 0)) ? maia_runtime_value_length__pv((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries"))) > 0 : __maia_logical_tmp1143)) ? (maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"typeEntries")) : (maia_array_map__pvpv((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"types")), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 30, 1, 0, 0)))));
   if (__exc_active()) {
     return 0;
   }
@@ -59517,9 +58483,9 @@ int maia_closure_impl_153__pvi(void* __maia_env, int ctx) {
     {
       if (((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(e), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("rec"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(e), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("rec"))) == 0)) {
         {
-          void* __maia_logical_tmp1062 = (void*)(maia_runtime_value_get_property__pvpv((void*)(e), (void*)"subtypes"));
-          void* __maia_logical_tmp1063 = (void*)(maia_runtime_value_get_property__pvpv((void*)(e), (void*)"subtypes"));
-          const void* subs = (((__maia_logical_tmp1063 != 0)) ? __maia_logical_tmp1063 : maia_arr_literal0());
+          void* __maia_logical_tmp1144 = (void*)(maia_runtime_value_get_property__pvpv((void*)(e), (void*)"subtypes"));
+          void* __maia_logical_tmp1145 = (void*)(maia_runtime_value_get_property__pvpv((void*)(e), (void*)"subtypes"));
+          const void* subs = (((__maia_logical_tmp1145 != 0)) ? __maia_logical_tmp1145 : maia_arr_literal0());
           maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x4e)))));
           maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv(maia_runtime_value_length__pv((void*)(subs)))));
           void* __maia_it_80 = maia_iter_get_iterator__pv((void*)(subs));
@@ -59606,9 +58572,9 @@ int maia_closure_impl_154__pvi(void* __maia_env, int ctx) {
               if (((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(imp), (void*)"kind"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("tag"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(imp), (void*)"kind")), maia_console_to_cstr_string__pv((const char*)("tag"))) == 0)) {
                 {
                   maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal2__ll((long)(0x04), (long)(0x00)))));
-                  void* __maia_logical_tmp1064 = (void*)(maia_runtime_value_get_property__pvpv((void*)(imp), (void*)"idx"));
-                  void* __maia_logical_tmp1065 = (void*)(maia_runtime_value_get_property__pvpv((void*)(imp), (void*)"idx"));
-                  maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv((((__maia_logical_tmp1065 != 0)) ? __maia_logical_tmp1065 : 0))));
+                  void* __maia_logical_tmp1146 = (void*)(maia_runtime_value_get_property__pvpv((void*)(imp), (void*)"idx"));
+                  void* __maia_logical_tmp1147 = (void*)(maia_runtime_value_get_property__pvpv((void*)(imp), (void*)"idx"));
+                  maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv((((__maia_logical_tmp1147 != 0)) ? __maia_logical_tmp1147 : 0))));
                 }
               }
             }
@@ -59757,9 +58723,9 @@ int maia_closure_impl_158__pvi(void* __maia_env, int ctx) {
     int tag = (int)maia_iter_result_value__pv(__maia_res_85);
     {
       maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x00)))));
-      void* __maia_logical_tmp1066 = (void*)(maia_runtime_value_get_property__pvpv((void*)(tag), (void*)"typeIdx"));
-      void* __maia_logical_tmp1067 = (void*)(maia_runtime_value_get_property__pvpv((void*)(tag), (void*)"typeIdx"));
-      maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv((((__maia_logical_tmp1067 != 0)) ? __maia_logical_tmp1067 : 0))));
+      void* __maia_logical_tmp1148 = (void*)(maia_runtime_value_get_property__pvpv((void*)(tag), (void*)"typeIdx"));
+      void* __maia_logical_tmp1149 = (void*)(maia_runtime_value_get_property__pvpv((void*)(tag), (void*)"typeIdx"));
+      maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv((((__maia_logical_tmp1149 != 0)) ? __maia_logical_tmp1149 : 0))));
     }
   }
   if (__exc_active()) {
@@ -59822,12 +58788,12 @@ int maia_closure_impl_160__pvi(void* __maia_env, int ctx) {
     int exp = (int)maia_iter_result_value__pv(__maia_res_86);
     {
       maia_array_push__pvl((void*)(bufs), (long)(encodeVecU8__pv(encodeUTF8__i(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"name")))));
-      void* __maia_logical_tmp1068 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"kind"));
-      void* __maia_logical_tmp1069 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"kind"));
-      maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)((((__maia_logical_tmp1069 != 0)) ? __maia_logical_tmp1069 : 0))))));
-      void* __maia_logical_tmp1070 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"idx"));
-      void* __maia_logical_tmp1071 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"idx"));
-      maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv((((__maia_logical_tmp1071 != 0)) ? __maia_logical_tmp1071 : 0))));
+      void* __maia_logical_tmp1150 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"kind"));
+      void* __maia_logical_tmp1151 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"kind"));
+      maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)((((__maia_logical_tmp1151 != 0)) ? __maia_logical_tmp1151 : 0))))));
+      void* __maia_logical_tmp1152 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"idx"));
+      void* __maia_logical_tmp1153 = (void*)(maia_runtime_value_get_property__pvpv((void*)(exp), (void*)"idx"));
+      maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv((((__maia_logical_tmp1153 != 0)) ? __maia_logical_tmp1153 : 0))));
     }
   }
   if (__exc_active()) {
@@ -59846,11 +58812,11 @@ int maia_closure_impl_161__pvi(void* __maia_env, int ctx) {
     return 0;
   }
   {
-  void* __maia_logical_tmp1072 = (void*)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"start")), (void*)"idx"));
+  void* __maia_logical_tmp1154 = (void*)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"start")), (void*)"idx"));
   if (__exc_active()) {
     return 0;
   }
-  return (int)(encodeSection__ipv(0x08, encodeULEB128__pv((((__maia_logical_tmp1072 != 0)) ? __maia_logical_tmp1072 : 0))));
+  return (int)(encodeSection__ipv(0x08, encodeULEB128__pv((((__maia_logical_tmp1154 != 0)) ? __maia_logical_tmp1154 : 0))));
   }
 }
 
@@ -59876,9 +58842,9 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
     if (maia_iter_result_done__pv(__maia_res_87)) { break; }
     int elem = (int)maia_iter_result_value__pv(__maia_res_87);
     {
-      void* __maia_logical_tmp1073 = (void*)(tChild__pvpviii(elem, "elemList", 0, 0, 0));
-      void* __maia_logical_tmp1074 = (void*)(tChild__pvpviii(elem, "elemList", 0, 0, 0));
-      const void* elemList = (((__maia_logical_tmp1074 != 0)) ? __maia_logical_tmp1074 : elem);
+      void* __maia_logical_tmp1155 = (void*)(tChild__pvpviii(elem, "elemList", 0, 0, 0));
+      void* __maia_logical_tmp1156 = (void*)(tChild__pvpviii(elem, "elemList", 0, 0, 0));
+      const void* elemList = (((__maia_logical_tmp1156 != 0)) ? __maia_logical_tmp1156 : elem);
       const void* allTerms = maia_array_map__pvpv((void*)(tAllTerminals__pv(elem)), (void*)(maia_closure_alloc_from_hook__pviiipv(maia_lambda1(), 45, 1, 0, 0)));
       const int isFuncForm = ((unsigned long)((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(tAllTerminals__pv(elemList)), (int)(0))), (void*)"text"))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("func"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_property__pvpv((void*)(maia_runtime_value_get_index__pvi((void*)(tAllTerminals__pv(elemList)), (int)(0))), (void*)"text")), maia_console_to_cstr_string__pv((const char*)("func"))) == 0);
       const double hasDeclare = maia_dyn_includes__pvl((void*)(allTerms), (long)("declare"));
@@ -59899,9 +58865,9 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
               {
                 maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x02)))));
                 maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv(tableIdx)));
-                void* __maia_logical_tmp1075 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                void* __maia_logical_tmp1076 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1076 != 0)) ? __maia_logical_tmp1076 : offsetNode), ctx, 0)));
+                void* __maia_logical_tmp1157 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                void* __maia_logical_tmp1158 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1158 != 0)) ? __maia_logical_tmp1158 : offsetNode), ctx, 0)));
                 maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal2__ll((long)(0x0b), (long)(0x00)))));
               }
             }
@@ -59909,9 +58875,9 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
               if (hasOffset) {
                 {
                   maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x00)))));
-                  void* __maia_logical_tmp1077 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                  void* __maia_logical_tmp1078 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                  maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1078 != 0)) ? __maia_logical_tmp1078 : offsetNode), ctx, 0)));
+                  void* __maia_logical_tmp1159 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                  void* __maia_logical_tmp1160 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                  maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1160 != 0)) ? __maia_logical_tmp1160 : offsetNode), ctx, 0)));
                   maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x0b)))));
                 }
               }
@@ -59936,8 +58902,8 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
       else {
         {
           const void* refType = emitElemTypeByte__ipv(elemList, ctx);
-          double __maia_logical_tmp1079 = (double)(maia_runtime_value_length__pv((void*)(refType)) == 1);
-          const double implicitFuncRef = (((__maia_logical_tmp1079 != 0)) ? maia_runtime_value_get_index__pvi((void*)(refType), (int)(0)) == 0x70 : __maia_logical_tmp1079);
+          double __maia_logical_tmp1161 = (double)(maia_runtime_value_length__pv((void*)(refType)) == 1);
+          const double implicitFuncRef = (((__maia_logical_tmp1161 != 0)) ? maia_runtime_value_get_index__pvi((void*)(refType), (int)(0)) == 0x70 : __maia_logical_tmp1161);
           if (hasDeclare) {
             {
               maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x07)))));
@@ -59948,20 +58914,20 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
               {
                 maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x06)))));
                 maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv(tableIdx)));
-                void* __maia_logical_tmp1080 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                void* __maia_logical_tmp1081 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1081 != 0)) ? __maia_logical_tmp1081 : offsetNode), ctx, 0)));
+                void* __maia_logical_tmp1162 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                void* __maia_logical_tmp1163 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1163 != 0)) ? __maia_logical_tmp1163 : offsetNode), ctx, 0)));
                 maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x0b)))));
               }
             }
             else {
-              void* __maia_logical_tmp1082 = (void*)(hasOffset);
-              if ((((__maia_logical_tmp1082 != 0)) ? implicitFuncRef : __maia_logical_tmp1082)) {
+              void* __maia_logical_tmp1164 = (void*)(hasOffset);
+              if ((((__maia_logical_tmp1164 != 0)) ? implicitFuncRef : __maia_logical_tmp1164)) {
                 {
                   maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x04)))));
-                  void* __maia_logical_tmp1083 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                  void* __maia_logical_tmp1084 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                  maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1084 != 0)) ? __maia_logical_tmp1084 : offsetNode), ctx, 0)));
+                  void* __maia_logical_tmp1165 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                  void* __maia_logical_tmp1166 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                  maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1166 != 0)) ? __maia_logical_tmp1166 : offsetNode), ctx, 0)));
                   maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x0b)))));
                 }
               }
@@ -59969,9 +58935,9 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
                 if (hasOffset) {
                   {
                     maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal2__ll((long)(0x06), (long)(0x00)))));
-                    void* __maia_logical_tmp1085 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                    void* __maia_logical_tmp1086 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
-                    maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1086 != 0)) ? __maia_logical_tmp1086 : offsetNode), ctx, 0)));
+                    void* __maia_logical_tmp1167 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                    void* __maia_logical_tmp1168 = (void*)(tChild__pvpviii(offsetNode, "expr", 0, 0, 0));
+                    maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1168 != 0)) ? __maia_logical_tmp1168 : offsetNode), ctx, 0)));
                     maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x0b)))));
                   }
                 }
@@ -59983,10 +58949,10 @@ int maia_closure_impl_162__pvi(void* __maia_env, int ctx) {
               }
             }
           }
-double __maia_logical_tmp1087 = (double)(hasDeclare);
-          void* __maia_logical_tmp1088 = (void*)((((__maia_logical_tmp1087 != 0)) ? __maia_logical_tmp1087 : hasTableUse));
-          void* __maia_logical_tmp1089 = (void*)((((__maia_logical_tmp1088 != 0)) ? __maia_logical_tmp1088 : !((int)(hasOffset))));
-          if ((((__maia_logical_tmp1089 != 0)) ? __maia_logical_tmp1089 : !((int)(implicitFuncRef)))) {
+double __maia_logical_tmp1169 = (double)(hasDeclare);
+          void* __maia_logical_tmp1170 = (void*)((((__maia_logical_tmp1169 != 0)) ? __maia_logical_tmp1169 : hasTableUse));
+          void* __maia_logical_tmp1171 = (void*)((((__maia_logical_tmp1170 != 0)) ? __maia_logical_tmp1170 : !((int)(hasOffset))));
+          if ((((__maia_logical_tmp1171 != 0)) ? __maia_logical_tmp1171 : !((int)(implicitFuncRef)))) {
             {
               maia_array_push__pvl((void*)(bufs), (long)(refType));
             }
@@ -60056,17 +59022,17 @@ int maia_closure_impl_164__pvi(void* __maia_env, int ctx) {
     {
       const void* hasOffset = !((int)(!((int)(tChild__pvpviii(dd, "offset", 0, 0, 0)))));
       const void* hasMemUse = !((int)(!((int)(tChild__pvpviii(dd, "memUse", 0, 0, 0)))));
-      void* __maia_logical_tmp1090 = (void*)(hasOffset);
-      if ((((__maia_logical_tmp1090 != 0)) ? __maia_logical_tmp1090 : hasMemUse)) {
+      void* __maia_logical_tmp1172 = (void*)(hasOffset);
+      if ((((__maia_logical_tmp1172 != 0)) ? __maia_logical_tmp1172 : hasMemUse)) {
         {
           const void* memIdx = ((hasMemUse) ? (tResolveIdxNode__pvpv(tFindFirst__pvpv(tChild__pvpviii(dd, "memUse", 0, 0, 0), "memidx"), maia_runtime_value_get_property__pvpv((void*)(ctx), (void*)"memIds"))) : (0));
           if (memIdx == 0) {
             {
               maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x00)))));
               const void* offsNode = tChild__pvpviii(dd, "offset", 0, 0, 0);
-              void* __maia_logical_tmp1091 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
-              void* __maia_logical_tmp1092 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
-              maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1092 != 0)) ? __maia_logical_tmp1092 : offsNode), ctx, 0)));
+              void* __maia_logical_tmp1173 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
+              void* __maia_logical_tmp1174 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
+              maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1174 != 0)) ? __maia_logical_tmp1174 : offsNode), ctx, 0)));
               maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x0b)))));
             }
           }
@@ -60075,9 +59041,9 @@ int maia_closure_impl_164__pvi(void* __maia_env, int ctx) {
               maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x02)))));
               maia_array_push__pvl((void*)(bufs), (long)(encodeULEB128__pv(memIdx)));
               const void* offsNode = tChild__pvpviii(dd, "offset", 0, 0, 0);
-              void* __maia_logical_tmp1093 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
-              void* __maia_logical_tmp1094 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
-              maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1094 != 0)) ? __maia_logical_tmp1094 : offsNode), ctx, 0)));
+              void* __maia_logical_tmp1175 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
+              void* __maia_logical_tmp1176 = (void*)(tChild__pvpviii(offsNode, "expr", 0, 0, 0));
+              maia_array_push__pvl((void*)(bufs), (long)(emitExprBuf__pvpvpv((((__maia_logical_tmp1176 != 0)) ? __maia_logical_tmp1176 : offsNode), ctx, 0)));
               maia_array_push__pvl((void*)(bufs), (long)(bufFrom__pv(maia_arr_literal1__l((long)(0x0b)))));
             }
           }
@@ -61238,12 +60204,19 @@ void* bnFromDigits__pvi(char* digits, int isHex) {
 }
 
 void* bnToU32Pair__i(int a) {
-  double lo = 0;
-  double hi = 0;
+  int lo = (int)(0) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  int hi = (int)(0) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
   for (var bit = 0; bit < 32; bit++) {
     {
       if (bnGetBit__ii(a, bit)) {
-        lo = maia_ushift_r__ii((int)((int)((int)(lo) | (int)((int)(1) << (int)(bit)))), (int)((int)(0)));
+        lo = (int)((int)(lo) | (int)((int)(1) << (int)(bit))) | (int)(0);
       }
     }
   }
@@ -61253,14 +60226,15 @@ void* bnToU32Pair__i(int a) {
   for (var bit2 = 0; bit2 < 32; bit2++) {
     {
       if (bnGetBit__ii(a, 32 + bit2)) {
-        hi = maia_ushift_r__ii((int)((int)((int)(hi) | (int)((int)(1) << (int)(bit2)))), (int)((int)(0)));
+        hi = (int)((int)(hi) | (int)((int)(1) << (int)(bit2))) | (int)(0);
       }
     }
   }
   if (__exc_active()) {
     return 0;
   }
-  return (void*)(maia_arr_literal2__ll((long)(maia_ushift_r__ii((int)((int)(lo)), (int)((int)(0)))), (long)(maia_ushift_r__ii((int)((int)(hi)), (int)((int)(0))))));
+  return (void*)(maia_arr_literal2__ll((long)(lo), (long)(hi)));
+  }
 }
 
 void* u32PairToHex__dd(double lo, double hi) {
@@ -61594,14 +60568,14 @@ void* encodeWatFloat__pvd(char* text, double width) {
   if (width == 32)
   {
   {
-  lo = maia_ushift_r__ii((int)((int)((int)(0x7f800000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(0))))), (int)((int)(0)));
+  lo = (int)((int)(0x7f800000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(0)))) | (int)(0);
   }
   }
   else
   {
   {
   lo = maia_runtime_value_get_index__pvi((void*)(pPair), (int)(0));
-  hi = maia_ushift_r__ii((int)((int)((int)(0x7ff00000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(1))))), (int)((int)(0)));
+  hi = (int)((int)(0x7ff00000) | (int)(maia_runtime_value_get_index__pvi((void*)(pPair), (int)(1)))) | (int)(0);
   }
   }
   }
@@ -70358,8 +69332,8 @@ void* emitNonBlock__pvpvpv(void* node, void* ctx, void* localCtx) {
   return (void*)(bufConcat__pv(parts));
 }
 
-void* normalizeBulkTableShorthands__d(double sourceWat) {
-  double out = sourceWat;
+void* normalizeBulkTableShorthands__pv(char* sourceWat) {
+  const char* out = sourceWat;
   out = __maiaregex__replace((const char*)(out), (void*)(__maiaregex__new("\\btable\\.copy(?=\\s*\\))", "g")), (const char*)("table.copy 0 0"));
   if (__exc_active()) {
     return 0;
@@ -70513,47 +69487,98 @@ char* normalizeSignedConstImmediates__pv(void* sourceWat) {
 }
 
 char* normalizeWatCode__i(int source) {
+  void* __maia_logical_tmp306 = (void*)(source);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  void* __maia_logical_tmp307 = (void*)(source);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  const char* src = (const char*)((((__maia_logical_tmp307 != 0)) ? __maia_logical_tmp307 : ""));
+  if (__exc_active()) {
+    return 0;
+  }
+  {
   const void* parts = maia_arr_literal0();
   if (__exc_active()) {
     return 0;
   }
   {
-  double start = 0;
-  double offset = 0;
-  while (offset < maia_runtime_value_length__pv((void*)(source))) {
+  const int srcLen = (int)(maia_runtime_value_length__pv((void*)(src))) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  int start = (int)(0) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  {
+  int offset = (int)(0) | (int)(0);
+  if (__exc_active()) {
+    return 0;
+  }
+  while (offset < srcLen) {
     {
-      const int quoted = ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset))), maia_console_to_cstr_string__pv((const char*)("\""))) == 0);
-      const void* lineComment = maia_str_startsWith_at__pvpvi((const char*)(source), (const char*)("\073\\073"), (int)(offset));
-      const void* blockComment = maia_str_startsWith_at__pvpvi((const char*)(source), (const char*)("(\073"), (int)(offset));
-      double __maia_logical_tmp306 = (double)(!((int)(quoted)));
-      void* __maia_logical_tmp307 = (void*)((((__maia_logical_tmp306 != 0)) ? !((int)(lineComment)) : __maia_logical_tmp306));
-      if ((((__maia_logical_tmp307 != 0)) ? !((int)(blockComment)) : __maia_logical_tmp307)) {
+      const int qPos = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("\""), (int)(offset))) | (int)(0);
+      const int lcPos = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("\073\\073"), (int)(offset))) | (int)(0);
+      const int bcPos = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("(\073"), (int)(offset))) | (int)(0);
+      double nextPos = srcLen;
+      int kind = (int)(0) | (int)(0);
+double __maia_logical_tmp308 = (double)(qPos >= 0);
+      if ((((__maia_logical_tmp308 != 0)) ? qPos < nextPos : __maia_logical_tmp308)) {
         {
-          offset++;
-          continue;
+          nextPos = qPos;
+          kind = (int)(1) | (int)(0);
         }
       }
-      maia_array_push__pvl((void*)(parts), (long)(normalizeSignedConstImmediates__pv(normalizeBulkTableShorthands__d(maia_dyn_slice__pviii((void*)(source), (int)(start), (int)(offset), 1)))));
-      const double protectedStart = offset;
-      if (quoted) {
+double __maia_logical_tmp309 = (double)(lcPos >= 0);
+      if ((((__maia_logical_tmp309 != 0)) ? lcPos < nextPos : __maia_logical_tmp309)) {
         {
-          offset++;
+          nextPos = lcPos;
+          kind = (int)(2) | (int)(0);
+        }
+      }
+double __maia_logical_tmp310 = (double)(bcPos >= 0);
+      if ((((__maia_logical_tmp310 != 0)) ? bcPos < nextPos : __maia_logical_tmp310)) {
+        {
+          nextPos = bcPos;
+          kind = (int)(3) | (int)(0);
+        }
+      }
+      if (kind == 0) {
+        break;
+      }
+      offset = nextPos;
+      if (offset > start) {
+        {
+          maia_array_push__pvl((void*)(parts), (long)(normalizeSignedConstImmediates__pv(normalizeBulkTableShorthands__pv(__maia_str_slice((const char*)(src), (int)(start), (int)(offset), 1)))));
+        }
+      }
+      const double protectedStart = offset;
+      if (kind == 1) {
+        {
+          offset = (int)(offset + 1) | (int)(0);
           int closed = 0;
-          while (offset < maia_runtime_value_length__pv((void*)(source))) {
+          while (offset < srcLen) {
             {
-              if (((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\\"))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset))), maia_console_to_cstr_string__pv((const char*)("\\"))) == 0)) {
-                offset += 2;
+              const int ch = (int)(maia_str_charCodeAt__pvi((const char*)(src), (int)(offset))) | (int)(0);
+              if (ch == 92) {
+                offset = (int)(offset + 2) | (int)(0);
               }
               else {
-                if (((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset)))) >= 1024 && (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\""))) >= 1024 && strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset))), maia_console_to_cstr_string__pv((const char*)("\""))) == 0)) {
+                if (ch == 34) {
                   {
-                    offset++;
+                    offset = (int)(offset + 1) | (int)(0);
                     closed = 1;
                     break;
                   }
                 }
                 else {
-                  offset++;
+                  offset = (int)(offset + 1) | (int)(0);
                 }
               }
             }
@@ -70566,39 +69591,49 @@ char* normalizeWatCode__i(int source) {
         }
       }
       else {
-        if (lineComment) {
+        if (kind == 2) {
           {
-            while (1) {
-              double __maia_logical_tmp308 = (double)(offset < maia_runtime_value_length__pv((void*)(source)));
-              double __maia_logical_tmp309 = (double)((((__maia_logical_tmp308 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp308));
-              if (!((((__maia_logical_tmp309 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(source), (int)(offset))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp309))) { break; }
-              offset++;
+            const int nlPos = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("\n"), (int)(offset))) | (int)(0);
+            const int crPos = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("\r"), (int)(offset))) | (int)(0);
+            double endPos = srcLen;
+double __maia_logical_tmp311 = (double)(nlPos >= 0);
+            if ((((__maia_logical_tmp311 != 0)) ? nlPos < endPos : __maia_logical_tmp311)) {
+              endPos = nlPos;
             }
+double __maia_logical_tmp312 = (double)(crPos >= 0);
+            if ((((__maia_logical_tmp312 != 0)) ? crPos < endPos : __maia_logical_tmp312)) {
+              endPos = crPos;
+            }
+            offset = endPos;
           }
         }
         else {
           {
-            double depth = 1;
-            offset += 2;
+            int depth = (int)(1) | (int)(0);
+            offset = (int)(offset + 2) | (int)(0);
             while (1) {
-              double __maia_logical_tmp310 = (double)(offset < maia_runtime_value_length__pv((void*)(source)));
-              if (!((((__maia_logical_tmp310 != 0)) ? depth > 0 : __maia_logical_tmp310))) { break; }
+double __maia_logical_tmp313 = (double)(offset < srcLen);
+              if (!((((__maia_logical_tmp313 != 0)) ? depth > 0 : __maia_logical_tmp313))) { break; }
               {
-                if (maia_str_startsWith_at__pvpvi((const char*)(source), (const char*)("(\073"), (int)(offset))) {
+                const int openNext = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("(\073"), (int)(offset))) | (int)(0);
+                const int closeNext = (int)(maia_str_indexOf__pvpvi((const char*)(src), (const char*)("\073)"), (int)(offset))) | (int)(0);
+                if (closeNext < 0) {
                   {
-                    depth++;
-                    offset += 2;
+                    offset = srcLen;
+                    break;
+                  }
+                }
+double __maia_logical_tmp314 = (double)(openNext >= 0);
+                if ((((__maia_logical_tmp314 != 0)) ? openNext < closeNext : __maia_logical_tmp314)) {
+                  {
+                    depth = (int)(depth + 1) | (int)(0);
+                    offset = (int)(openNext + 2) | (int)(0);
                   }
                 }
                 else {
-                  if (maia_str_startsWith_at__pvpvi((const char*)(source), (const char*)("\073)"), (int)(offset))) {
-                    {
-                      depth--;
-                      offset += 2;
-                    }
-                  }
-                  else {
-                    offset++;
+                  {
+                    depth = (int)(depth - 1) | (int)(0);
+                    offset = (int)(closeNext + 2) | (int)(0);
                   }
                 }
               }
@@ -70606,19 +69641,28 @@ char* normalizeWatCode__i(int source) {
           }
         }
       }
-      const char* protectedText = maia_dyn_slice__pviii((void*)(source), (int)(protectedStart), (int)(offset), 1);
-      maia_array_push__pvl((void*)(parts), (long)(((quoted) ? (quoteWatBytes__pv(decodeString__pv(protectedText))) : (protectedText))));
+      const char* protectedText = __maia_str_slice((const char*)(src), (int)(protectedStart), (int)(offset), 1);
+      maia_array_push__pvl((void*)(parts), (long)(((kind == 1) ? (quoteWatBytes__pv(decodeString__pv(protectedText))) : (protectedText))));
       start = offset;
     }
   }
   if (__exc_active()) {
     return 0;
   }
-  (void)maia_array_push__pvl((void*)(parts), (long)(normalizeSignedConstImmediates__pv(normalizeBulkTableShorthands__d(maia_dyn_slice__pviii((void*)(source), (int)(start), (int)(-1), 0)))));
+  if (start < srcLen) {
+    {
+      maia_array_push__pvl((void*)(parts), (long)(normalizeSignedConstImmediates__pv(normalizeBulkTableShorthands__pv(__maia_str_slice((const char*)(src), (int)(start), (int)(-1), 0)))));
+    }
+  }
   if (__exc_active()) {
     return 0;
   }
   return (const char*)(__maia_array_join((void*)(parts), (const char*)("")));
+  }
+  }
+  }
+  }
+  }
   }
 }
 
@@ -70692,9 +69736,9 @@ void* splitModuleFunctionsForStreaming__pv(char* wat) {
   {
   while (1)
   {
-  double __maia_logical_tmp311 = (double)(i < maia_runtime_value_length__pv((void*)(wat)));
-  double __maia_logical_tmp312 = (double)((((__maia_logical_tmp311 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp311));
-  if (!((((__maia_logical_tmp312 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp312)))
+  double __maia_logical_tmp315 = (double)(i < maia_runtime_value_length__pv((void*)(wat)));
+  double __maia_logical_tmp316 = (double)((((__maia_logical_tmp315 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\n"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\n"))) != 0) : __maia_logical_tmp315));
+  if (!((((__maia_logical_tmp316 != 0)) ? ((unsigned long)((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i)))) < 1024 || (unsigned long)(maia_console_to_cstr_string__pv((const char*)("\r"))) < 1024 || strcmp((const char*)(long)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(i))), maia_console_to_cstr_string__pv((const char*)("\r"))) != 0) : __maia_logical_tmp316)))
   {
   break;
   }
@@ -70710,8 +69754,8 @@ void* splitModuleFunctionsForStreaming__pv(char* wat) {
   i += 2;
   while (1)
   {
-  double __maia_logical_tmp313 = (double)(i < maia_runtime_value_length__pv((void*)(wat)));
-  if (!((((__maia_logical_tmp313 != 0)) ? cd > 0 : __maia_logical_tmp313)))
+  double __maia_logical_tmp317 = (double)(i < maia_runtime_value_length__pv((void*)(wat)));
+  if (!((((__maia_logical_tmp317 != 0)) ? cd > 0 : __maia_logical_tmp317)))
   {
   break;
   }
@@ -70749,10 +69793,10 @@ void* splitModuleFunctionsForStreaming__pv(char* wat) {
   {
   {
   const double kwStart = maia_closure_call_i32_2__pvii((void*)(skipWsAndComments), (int)(wat), (int)(i + 1));
-  void* __maia_logical_tmp314 = (void*)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(kwStart + 4)));
-  void* __maia_logical_tmp315 = (void*)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(kwStart + 4)));
-  void* __maia_logical_tmp316 = (void*)(maia_str_startsWith_at__pvpvi((const char*)(wat), (const char*)("func"), (int)(kwStart)));
-  if ((((__maia_logical_tmp316 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("[\\s($]", "")), (const char*)((((__maia_logical_tmp315 != 0)) ? __maia_logical_tmp315 : ""))) : __maia_logical_tmp316))
+  void* __maia_logical_tmp318 = (void*)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(kwStart + 4)));
+  void* __maia_logical_tmp319 = (void*)(maia_runtime_value_get_index__pvi((void*)(wat), (int)(kwStart + 4)));
+  void* __maia_logical_tmp320 = (void*)(maia_str_startsWith_at__pvpvi((const char*)(wat), (const char*)("func"), (int)(kwStart)));
+  if ((((__maia_logical_tmp320 != 0)) ? __maiaregex__test((void*)(__maiaregex__new("[\\s($]", "")), (const char*)((((__maia_logical_tmp319 != 0)) ? __maia_logical_tmp319 : ""))) : __maia_logical_tmp320))
   {
   {
   const double funcEnd = maia_closure_call_i32_2__pvii((void*)(scanSExprEnd), (int)(wat), (int)(i));
@@ -70809,7 +69853,7 @@ int main(void) {
   return 0;
 }
 
-/* Lowering diagnostics: 659 event(s) (structured-cstyle-body=658, stub-fallback=1) */
+/* Lowering diagnostics: 660 event(s) (structured-cstyle-body=659, stub-fallback=1) */
 /* - __maia_js_trim: structured-cstyle-body (20 stmt(s)) */
 /* - __maia_js_toLowerCase: structured-cstyle-body (13 stmt(s)) */
 /* - __maia_runtime_alloc_value: structured-cstyle-body (29 stmt(s)) */
@@ -70834,5 +69878,5 @@ int main(void) {
 /* - __maia_array_splice: structured-cstyle-body (24 stmt(s)) */
 /* - __maia_typeof: structured-cstyle-body (11 stmt(s)) */
 /* - __maia_js_strict_eq: structured-cstyle-body (5 stmt(s)) */
-/* - ... 635 more event(s) */
+/* - ... 636 more event(s) */
 
